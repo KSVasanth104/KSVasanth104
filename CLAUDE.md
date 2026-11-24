@@ -78,6 +78,8 @@ Start with **Season 1**. The same deities stay with him as he grows, which build
 - **Vikram:** the school bully, tall, rich-kid sneakers, has his own hidden pain (redeemed later).
 - **Meena Teacher:** strict but fair class teacher.
 - **Tommy:** a street dog with one floppy ear who follows Raghu everywhere.
+- **Imran:** Raghu's friend (introduced in Special 01), slim Tamil Muslim boy, white crochet cap, cream kurta,
+  strings of jasmine on his arm. His family sells jasmine and clay lamps at the Thiruparankundram temple steps.
 
 ### Setting
 A small town in South/Central India: narrow lanes, a one-room house with a small pooja shelf,
@@ -137,6 +139,7 @@ Generate each character once, choose the best image, and paste its URL here. The
 | Kiran | TBD |
 | Vikram | TBD |
 | Tommy (dog) | TBD |
+| Imran | TBD |
 | Ganesha | TBD |
 | Hanuman | TBD |
 | Krishna | TBD |
@@ -144,6 +147,7 @@ Generate each character once, choose the best image, and paste its URL here. The
 | Lakshmi | TBD |
 | Durga | TBD |
 | Shiva | TBD |
+| Murugan | TBD |
 
 ### Starter prompts: character sheets (generate these first)
 **Raghu**
@@ -176,6 +180,7 @@ complexion, golden crown, holding a golden gada mace, red loincloth, muscular bu
 divine glow, front view, white background, 2D Indian cartoon animation style, soft cel shading,
 clean bold outlines, warm vibrant colors, reverent --ar 16:9 --v 7
 ```
+The Murugan and Imran sheets are in `episodes/sp01_thiruparankundram_deepam/script.md`.
 Use the same pattern for the other characters, taking descriptions from sections 3 and 4.
 
 ### Video (Midjourney animate)
@@ -217,6 +222,7 @@ action per clip gives the most stable results.
 CLAUDE.md                 ← this show bible
 episodes/
   ideas.md                ← episode idea bank
+  sp01_thiruparankundram_deepam/  ← festival/topical specials use the spXX_ prefix
   ep01/
     script.md             ← script + shot list + prompts
     clips/  voice/  subtitles.srt  edit_plan.md

@@ -16,3 +16,11 @@ Each idea: **hardship → deity (form) → what Raghu must do himself → moral 
 | 10 | **Exam Fail** | Raghu fails maths and hides the report card | Ganesha (mouse Mooshika leads him) | Shows Appa and asks for help | Failure is the first step, not the last | A modak |
 | 11 | **Monsoon Flood** | Rain floods the house; their things are ruined | Shiva / Ganga (old man at the ghat) | Helps neighbours before himself | In storms, be someone's shelter | Crescent-moon reflection in the water |
 | 12 | **Vikram's Secret** | Raghu discovers the bully is beaten at home | Durga + Hanuman | Befriends Vikram and tells Paati, who helps | Hurt people hurt people; kindness heals | Lion paw print in mud |
+
+---
+
+# Specials (festivals and current events)
+
+| # | Title | Hardship | Deity (form) | Raghu's own choice | Moral | Sign left behind |
+|---|---|---|---|---|---|---|
+| SP01 | **Whose Hill Is This?** ([script](sp01_thiruparankundram_deepam/script.md)) | On Karthigai Deepam, the Thiruparankundram lamp dispute divides the town; a stranger pulls Raghu away from his friend Imran's stall and his lamp breaks | Murugan (true form, POV narrator) | Walks back to Imran and they light a new lamp together | Light the lamp in your heart first, and no hill will ever stay dark | A peacock feather |
