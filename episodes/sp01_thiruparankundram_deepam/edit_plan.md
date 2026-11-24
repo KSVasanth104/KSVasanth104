@@ -1,12 +1,22 @@
 # Edit Plan: Special 01 "Whose Hill Is This?"
 
+## Rendered version (Tamil, 61 s)
+`sp01_whose_hill_is_this.mp4` is a finished Short built by `build_video.py` (`python3 build_video.py`, about 4 minutes):
+- 10 stills (`images/`, Higgsfield GPT Image 2.6, made from `images/ref_sheet.png` for consistency) with slow camera moves and cross-fades.
+- Tamil voices (`voice/`, ElevenLabs eleven_v4) with reverb on Murugan.
+- A synthesised tanpura drone, temple bells, crowd murmur, heartbeat, clay crack and match strike.
+- Burned-in Tamil + English captions, loudness-normalised to about −14 LUFS.
+
+Edit the timings, captions or camera moves at the top of `build_video.py` and re-run.
+The CapCut plan below still applies for a higher-end version (animated clips, real music and sound effects).
+
 Vertical 1080×1920, 30 fps, 60 seconds. Final edit in CapCut.
 
 ## Files expected
 ```
 clips/shot01.mp4 … clips/shot10.mp4   ← Midjourney animate, 5 s each (trim to the timings below)
 voice/sp01_shotXX_<character>.mp3     ← ElevenLabs, file names from script.md section 5
-subtitles.srt                         ← already written (English; make a Tamil copy if you voice in Tamil)
+subtitles_ta.srt, subtitles_en.srt    ← timed to the rendered version
 ```
 
 ## Timeline
@@ -29,7 +39,7 @@ subtitles.srt                         ← already written (English; make a Tamil
 - **Raghu (shot 6):** whisper; lower the music to near zero under it.
 
 ## Captions
-- Import `subtitles.srt`. Large bold white text with a dark outline, placed in the lower third, above the
+- Import `subtitles_ta.srt` (or `subtitles_en.srt`). Large bold white text with a dark outline, placed in the lower third, above the
   Shorts UI safe zone (keep text above ~1,500 px from the top).
 - Murugan's lines in **gold** text; everyone else in white.
 - End card (0:59–1:00): *God walks beside you, but you must walk.* 🪔
@@ -51,5 +61,5 @@ for i in $(seq 1 10); do n=$(printf "%02d" $i); d=${durs[$((i-1))]}
 for n in 01 02 03 04 05 06 07 08 09 10; do echo "file 'tmp_$n.mp4'"; done > list.txt
 ffmpeg -y -f concat -safe 0 -i list.txt -c copy video_only.mp4
 # 3) burn in subtitles (audio is mixed in CapCut)
-ffmpeg -y -i video_only.mp4 -vf "subtitles=subtitles.srt:force_style='FontSize=14,Outline=2,MarginV=120'" rough_cut.mp4
+ffmpeg -y -i video_only.mp4 -vf "subtitles=subtitles_en.srt:force_style='FontSize=14,Outline=2,MarginV=120'" rough_cut.mp4
 ```

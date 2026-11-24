@@ -199,12 +199,13 @@ action per clip gives the most stable results.
 
 | Character | Voice notes | ElevenLabs voice ID |
 |---|---|---|
-| Raghu | Young boy, soft, emotional | TBD |
+| Raghu | Young boy, soft, emotional | Tamil: `yoYKtfxXhvF4I2Oza5B9` (Thivi + `[childlike voice]` tag) |
 | Amma | Warm female, 30s | TBD |
 | Appa | Deep male, tired but kind | TBD |
-| Paati | Old female, slow, storytelling | TBD |
-| Narrator | Calm, devotional | TBD |
-| Deities | Calm, deep, slight reverb added in CapCut | TBD |
+| Paati | Old female, slow, storytelling | Tamil: `1bCdXnQOUBJffF7ZnYfS` (Mangai) |
+| Narrator | Calm, devotional | Tamil: `AB0QI1newrjZLalj4aEo` (Nithi) |
+| Deities | Calm, deep, slight reverb added in CapCut | Murugan (Tamil): `X2xiiNPT4LhS5gtNHuCm` (Mahesh) |
+| Imran | Young boy, bright | Tamil: `8EK9QijiaYsd5FwdC7rA` (Jiffriya Ijaz + `[childlike voice]`) |
 
 ---
 
