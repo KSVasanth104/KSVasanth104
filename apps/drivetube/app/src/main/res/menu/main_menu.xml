@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/action_player" android:title="Music player" />
+    <item android:id="@+id/action_audio" android:title="Play as audio only (saves data)" />
     <item android:id="@+id/action_home" android:title="YouTube" />
-    <item android:id="@+id/action_music" android:title="YouTube Music" />
+    <item android:id="@+id/action_music" android:title="YouTube Music website" />
     <item android:id="@+id/action_save" android:title="Save to Library" />
-    <item android:id="@+id/action_library" android:title="Library" />
+    <item android:id="@+id/action_library" android:title="Saved pages" />
     <item android:id="@+id/action_forward" android:title="Forward" />
     <item android:id="@+id/action_reload" android:title="Reload" />
     <item android:id="@+id/action_settings" android:title="Settings" />

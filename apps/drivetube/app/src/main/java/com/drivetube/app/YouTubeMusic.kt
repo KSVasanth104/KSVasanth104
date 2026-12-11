@@ -1,0 +1,238 @@
+package com.drivetube.app
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import java.io.IOException
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+
+enum class Quality {
+    SAVER, NORMAL, HIGH;
+
+    companion object {
+        /** Streaming: in "auto" mode use the data-saver stream on mobile data. */
+        fun forStreaming(ctx: Context): Quality = when (Prefs.audioQuality) {
+            "saver" -> SAVER
+            "normal" -> NORMAL
+            "high" -> HIGH
+            else -> if (Net.isMetered(ctx)) SAVER else NORMAL
+        }
+
+        /** Downloads normally happen on Wi-Fi, so "auto" means normal quality. */
+        fun forDownload(): Quality = when (Prefs.audioQuality) {
+            "saver" -> SAVER
+            "high" -> HIGH
+            else -> NORMAL
+        }
+    }
+}
+
+data class AudioSource(val url: String, val headers: Map<String, String>, val suffix: String, val expiresAt: Long)
+
+/** YouTube / YouTube Music access through NewPipe Extractor: search, playlists, audio-only streams. */
+object YouTubeMusic {
+    private const val TAG = "YouTubeMusic"
+    private const val DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0"
+
+    private val sources = ConcurrentHashMap<String, AudioSource>()
+    private val infos = object : LinkedHashMap<String, Pair<Long, StreamInfo>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, StreamInfo>>?) = size > 30
+    }
+
+    private val yt get() = ServiceList.YouTube
+
+    fun init() {
+        val locale = Locale.getDefault()
+        val country = locale.country.takeIf { it.length == 2 } ?: "US"
+        NewPipe.init(OkHttpDownloader(), Localization.fromLocale(locale), ContentCountry(country))
+    }
+
+    // ---------------- audio streams ----------------
+
+    fun audio(id: String, q: Quality): AudioSource {
+        val key = "$id:$q"
+        sources[key]?.let { if (it.expiresAt > System.currentTimeMillis() + 120_000) return it }
+        val info = streamInfo(id)
+        val streams = info.audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+        if (streams.isEmpty()) throw IOException("No audio stream for $id")
+        val pick = when (q) {
+            Quality.SAVER -> streams.minBy { kbps(it) }
+            Quality.HIGH -> streams.maxBy { kbps(it) }
+            Quality.NORMAL -> streams.minBy { abs(kbps(it) - 128) }
+        }
+        val url = pick.content
+        val expire = Uri.parse(url).getQueryParameter("expire")?.toLongOrNull()?.times(1000)
+            ?: (System.currentTimeMillis() + 3 * 3600_000L)
+        return AudioSource(url, headersFor(url), pick.format?.suffix ?: "m4a", expire).also { sources[key] = it }
+    }
+
+    /** Forget cached stream links (e.g. after a download or playback error). */
+    fun forget(id: String) {
+        sources.keys.removeAll { it.startsWith("$id:") }
+        synchronized(infos) { infos.remove(id) }
+    }
+
+    fun track(id: String): Track {
+        val info = streamInfo(id)
+        return Track(id, info.name ?: "", cleanArtist(info.uploaderName), info.duration.coerceAtLeast(0))
+    }
+
+    /** "Song radio": songs YouTube suggests after this one. */
+    fun related(id: String): List<Track> =
+        streamInfo(id).relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull(::toTrack)
+
+    private fun streamInfo(id: String): StreamInfo {
+        synchronized(infos) {
+            infos[id]?.let { (at, info) -> if (System.currentTimeMillis() - at < 3600_000L) return info }
+        }
+        val info = StreamInfo.getInfo(yt, "https://www.youtube.com/watch?v=$id")
+        synchronized(infos) { infos[id] = System.currentTimeMillis() to info }
+        return info
+    }
+
+    private fun kbps(s: AudioStream): Int = when {
+        s.averageBitrate > 0 -> s.averageBitrate
+        s.bitrate > 0 -> s.bitrate / 1000
+        else -> 128
+    }
+
+    /** googlevideo.com expects headers that match the YouTube client the link was made for. */
+    private fun headersFor(url: String): Map<String, String> {
+        val client = try {
+            Uri.parse(url).getQueryParameter("c")?.uppercase() ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+        return when {
+            client.startsWith("ANDROID") -> mapOf(
+                "User-Agent" to (helperUserAgent("getAndroidUserAgent")
+                    ?: "com.google.android.youtube/19.28.35 (Linux; U; Android 14) gzip")
+            )
+            client.startsWith("IOS") -> mapOf(
+                "User-Agent" to (helperUserAgent("getIosUserAgent")
+                    ?: "com.google.ios.youtube/19.28.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)")
+            )
+            else -> mapOf(
+                "User-Agent" to DESKTOP_UA,
+                "Origin" to "https://www.youtube.com",
+                "Referer" to "https://www.youtube.com/",
+            )
+        }
+    }
+
+    private fun helperUserAgent(method: String): String? = try {
+        Class.forName("org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper")
+            .getMethod(method, Localization::class.java)
+            .invoke(null, null) as? String
+    } catch (_: Throwable) {
+        null
+    }
+
+    // ---------------- search & playlists ----------------
+
+    fun searchSongs(query: String): List<Track> =
+        search(query, "music_songs").filterIsInstance<StreamInfoItem>().mapNotNull(::toTrack)
+
+    private fun search(query: String, filter: String): List<InfoItem> {
+        val handler = yt.searchQHFactory.fromQuery(query, listOf(filter), "")
+        return SearchInfo.getInfo(yt, handler).relatedItems
+    }
+
+    fun playlistTracks(url: String, max: Int = 150): List<Track> {
+        val plUrl = normalizePlaylistUrl(url)
+        val info = PlaylistInfo.getInfo(yt, plUrl)
+        val out = info.relatedItems.mapNotNull(::toTrack).toMutableList()
+        var page: Page? = info.nextPage
+        while (Page.isValid(page) && out.size < max) {
+            val more = PlaylistInfo.getMoreItems(yt, plUrl, page)
+            out += more.items.mapNotNull(::toTrack)
+            page = more.nextPage
+        }
+        return out.distinctBy { it.id }.take(max)
+    }
+
+    /**
+     * Fills an auto-updating collection: the best matching YouTube Music playlist for the query,
+     * or a pasted playlist link, falling back to a song search.
+     */
+    fun collectionTracks(query: String): List<Track> {
+        val q = query.trim()
+        if (q.startsWith("http") && q.contains("list=")) return playlistTracks(q)
+        val lists = try {
+            search(q, "music_playlists").filterIsInstance<PlaylistInfoItem>()
+        } catch (e: Exception) {
+            Log.w(TAG, "playlist search failed for $q", e)
+            emptyList()
+        }
+        for (pl in lists.take(4)) {
+            try {
+                val t = playlistTracks(pl.url, 100)
+                if (t.size >= 10) return t
+            } catch (e: Exception) {
+                Log.w(TAG, "playlist ${pl.url} failed", e)
+            }
+        }
+        return searchSongs(q)
+    }
+
+    private fun normalizePlaylistUrl(url: String): String {
+        val list = try {
+            Uri.parse(url).getQueryParameter("list")
+        } catch (_: Exception) {
+            null
+        }
+        return if (list != null) "https://www.youtube.com/playlist?list=$list" else url
+    }
+
+    private fun toTrack(item: StreamInfoItem): Track? {
+        val id = MediaUrls.videoId(item.url) ?: return null
+        return Track(id, item.name ?: "", cleanArtist(item.uploaderName), item.duration.coerceAtLeast(0))
+    }
+
+    private fun cleanArtist(name: String?): String = (name ?: "").removeSuffix(" - Topic").trim()
+
+    /** Lets NewPipe Extractor make its web requests through OkHttp. */
+    private class OkHttpDownloader : Downloader() {
+        override fun execute(request: Request): Response {
+            val method = request.httpMethod()
+            val data = request.dataToSend()
+            val body = when {
+                data != null -> data.toRequestBody()
+                method == "POST" || method == "PUT" -> ByteArray(0).toRequestBody()
+                else -> null
+            }
+            val builder = okhttp3.Request.Builder()
+                .url(request.url())
+                .method(method, body)
+                .header("User-Agent", DESKTOP_UA)
+            request.headers().forEach { (name, values) ->
+                builder.removeHeader(name)
+                values.forEach { builder.addHeader(name, it) }
+            }
+            return Net.client.newCall(builder.build()).execute().use { r ->
+                if (r.code == 429) throw ReCaptchaException("reCaptcha challenge requested", request.url())
+                Response(r.code, r.message, r.headers.toMultimap(), r.body?.string(), r.request.url.toString())
+            }
+        }
+    }
+}

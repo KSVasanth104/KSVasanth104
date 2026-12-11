@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // NewPipe Extractor (YouTube / YouTube Music search, playlists and audio streams)
+        maven { url = uri("https://jitpack.io") }
     }
 }
 rootProject.name = "DriveTube"

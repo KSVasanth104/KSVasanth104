@@ -8,22 +8,32 @@ class DriveTubeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        Net.init()
+        MusicStore.init(this)
+        MusicCache.init(this)
+        YouTubeMusic.init()
         AdBlocker.load(this)
         createChannels()
         PlayerBridge.addListener(StateRecorder::onState)
+        LibraryUpdater.schedule(this)
     }
 
     private fun createChannels() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(PlaybackService.CHANNEL_ID, "Now playing", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Playback controls"
+            NotificationChannel(PlaybackService.CHANNEL_ID, "Now playing (browser)", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Playback controls for videos in the browser"
                 setShowBadge(false)
             }
         )
         nm.createNotificationChannel(
             NotificationChannel(CarAutoplay.CHANNEL_ID, "Car connected", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Shown when your car connects and the app can't open by itself"
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(LibraryUpdater.CHANNEL_ID, "New music", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "New releases added to your library"
             }
         )
     }

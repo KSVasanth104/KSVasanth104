@@ -92,6 +92,13 @@ class LibraryActivity : AppCompatActivity() {
     }
 
     private fun open(url: String) {
+        if (url.startsWith("collection:")) {
+            startActivity(
+                Intent(this, CollectionActivity::class.java)
+                    .putExtra(CollectionActivity.EXTRA_ID, url.removePrefix("collection:"))
+            )
+            return
+        }
         startActivity(
             Intent(this, MainActivity::class.java)
                 .setAction(Intent.ACTION_VIEW)

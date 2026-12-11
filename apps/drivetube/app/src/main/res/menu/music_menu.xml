@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/m_add" android:title="New auto-updating collection" />
+    <item android:id="@+id/m_refresh" android:title="Check for new music now" />
+    <item android:id="@+id/m_settings" android:title="Settings" />
+</menu>

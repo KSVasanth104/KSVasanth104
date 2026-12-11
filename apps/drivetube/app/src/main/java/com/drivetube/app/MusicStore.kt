@@ -1,0 +1,296 @@
+package com.drivetube.app
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.Executors
+
+data class Track(val id: String, val title: String, val artist: String, val duration: Long = 0) {
+    /** 320x180 thumbnail (~10 KB) to keep data use low. */
+    val thumbnail: String get() = "https://i.ytimg.com/vi/$id/mqdefault.jpg"
+    val bigThumbnail: String get() = "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+
+    fun toJson(): JSONObject =
+        JSONObject().put("id", id).put("title", title).put("artist", artist).put("duration", duration)
+
+    companion object {
+        fun fromJson(o: JSONObject): Track? {
+            val id = o.optString("id")
+            if (id.isEmpty()) return null
+            return Track(id, o.optString("title"), o.optString("artist"), o.optLong("duration"))
+        }
+    }
+}
+
+/** A playlist. "Smart" collections are filled from a YouTube Music search and refresh automatically. */
+data class MusicCollection(
+    val id: String,
+    val name: String,
+    val query: String?,
+    val smart: Boolean,
+    val trackIds: List<String> = emptyList(),
+    val newIds: Set<String> = emptySet(),
+    val updatedAt: Long = 0,
+    val keepOffline: Boolean = false,
+)
+
+/** The music library, stored as one JSON file. Thread-safe. */
+object MusicStore {
+    const val LIKED = "liked"
+    const val DOWNLOADS = "downloads"
+    const val RECENT = "recent"
+    private const val MAX_RECENT = 100
+
+    private val defaults = listOf(
+        MusicCollection("new", "New releases", "new music this week", true, keepOffline = true),
+        MusicCollection("top", "Top songs right now", "top 100 songs", true),
+        MusicCollection("2020s", "2020s hits", "2020s hits", true),
+        MusicCollection("2010s", "2010s hits", "2010s hits", true),
+        MusicCollection("2000s", "2000s hits", "2000s hits", true),
+        MusicCollection("90s", "90s hits", "90s hits", true),
+        MusicCollection("80s", "80s hits", "80s hits", true),
+    )
+
+    private val lock = Any()
+    private lateinit var file: File
+    lateinit var dir: File
+        private set
+
+    private val tracks = HashMap<String, Track>()
+    private val collections = mutableListOf<MusicCollection>()
+    private val liked = mutableListOf<String>()
+    private val recent = mutableListOf<String>()
+    private val downloads = LinkedHashMap<String, String>()
+
+    private val listeners = CopyOnWriteArraySet<() -> Unit>()
+    private val main = Handler(Looper.getMainLooper())
+    private val writer = Executors.newSingleThreadExecutor()
+
+    fun init(ctx: Context) {
+        dir = File(ctx.filesDir, "music").apply { mkdirs() }
+        file = File(ctx.filesDir, "music_library.json")
+        synchronized(lock) {
+            load()
+            if (collections.isEmpty()) collections.addAll(defaults)
+        }
+    }
+
+    fun addListener(l: () -> Unit) { listeners.add(l) }
+    fun removeListener(l: () -> Unit) { listeners.remove(l) }
+    fun notifyChanged() = main.post { listeners.forEach { it() } }
+
+    // ---------- tracks ----------
+    fun track(id: String): Track? = synchronized(lock) { tracks[id] }
+
+    fun putTracks(list: List<Track>) {
+        synchronized(lock) {
+            list.forEach { t ->
+                val old = tracks[t.id]
+                tracks[t.id] = if (old != null && t.title.isBlank()) old else t
+            }
+        }
+        save()
+    }
+
+    // ---------- collections ----------
+    fun collections(): List<MusicCollection> = synchronized(lock) { collections.toList() }
+    fun collection(id: String): MusicCollection? = synchronized(lock) { collections.firstOrNull { it.id == id } }
+
+    fun name(id: String): String = when (id) {
+        LIKED -> "Liked songs"
+        DOWNLOADS -> "Downloaded"
+        RECENT -> "Recently played"
+        else -> collection(id)?.name ?: "Playlist"
+    }
+
+    fun tracksOf(id: String): List<Track> = synchronized(lock) {
+        val ids = when (id) {
+            LIKED -> liked
+            DOWNLOADS -> downloads.keys.toList().asReversed()
+            RECENT -> recent
+            else -> collections.firstOrNull { it.id == id }?.trackIds ?: emptyList()
+        }
+        ids.mapNotNull { tracks[it] }
+    }
+
+    /** Replaces a smart collection's songs; returns the songs that are new since last time. */
+    fun updateCollection(id: String, list: List<Track>): List<Track> {
+        val fresh: List<Track>
+        synchronized(lock) {
+            val idx = collections.indexOfFirst { it.id == id }
+            if (idx < 0) return emptyList()
+            list.forEach { tracks[it.id] = it }
+            val old = collections[idx]
+            val oldIds = old.trackIds.toSet()
+            val ids = list.map { it.id }.distinct()
+            fresh = if (old.updatedAt == 0L) emptyList() else list.filter { it.id !in oldIds }.distinctBy { it.id }
+            val stillNew = old.newIds.filter { it in ids }.toSet()
+            collections[idx] = old.copy(
+                trackIds = ids,
+                newIds = stillNew + fresh.map { it.id },
+                updatedAt = System.currentTimeMillis(),
+            )
+        }
+        changed()
+        return fresh
+    }
+
+    fun addCollection(name: String, query: String?): MusicCollection {
+        val c = MusicCollection("c${System.currentTimeMillis()}", name, query?.takeIf { it.isNotBlank() }, !query.isNullOrBlank())
+        synchronized(lock) { collections.add(c) }
+        changed()
+        return c
+    }
+
+    fun editCollection(id: String, name: String, query: String?) = modify(id) {
+        it.copy(name = name, query = if (it.smart) (query?.takeIf { q -> q.isNotBlank() } ?: it.query) else null, updatedAt = 0)
+    }
+
+    fun setKeepOffline(id: String, on: Boolean) = modify(id) { it.copy(keepOffline = on) }
+    fun clearNew(id: String) = modify(id) { if (it.newIds.isEmpty()) it else it.copy(newIds = emptySet()) }
+
+    fun addToCollection(id: String, track: Track) {
+        synchronized(lock) { tracks[track.id] = track }
+        modify(id) { if (track.id in it.trackIds) it else it.copy(trackIds = it.trackIds + track.id) }
+    }
+
+    fun removeFromCollection(id: String, trackId: String) = modify(id) { it.copy(trackIds = it.trackIds - trackId) }
+
+    fun removeCollection(id: String) {
+        synchronized(lock) { collections.removeAll { it.id == id } }
+        changed()
+    }
+
+    private fun modify(id: String, f: (MusicCollection) -> MusicCollection) {
+        synchronized(lock) {
+            val idx = collections.indexOfFirst { it.id == id }
+            if (idx < 0) return
+            collections[idx] = f(collections[idx])
+        }
+        changed()
+    }
+
+    // ---------- liked / recent ----------
+    fun isLiked(id: String): Boolean = synchronized(lock) { id in liked }
+
+    fun toggleLike(track: Track): Boolean {
+        val nowLiked: Boolean
+        synchronized(lock) {
+            tracks[track.id] = tracks[track.id] ?: track
+            nowLiked = if (liked.remove(track.id)) false else {
+                liked.add(0, track.id)
+                true
+            }
+        }
+        changed()
+        return nowLiked
+    }
+
+    fun addRecent(track: Track) {
+        synchronized(lock) {
+            if (tracks[track.id] == null || track.title.isNotBlank()) tracks[track.id] = track
+            recent.remove(track.id)
+            recent.add(0, track.id)
+            while (recent.size > MAX_RECENT) recent.removeAt(recent.size - 1)
+        }
+        changed()
+    }
+
+    // ---------- downloads ----------
+    fun downloadPath(id: String): String? = synchronized(lock) { downloads[id] }
+    fun downloadCount(): Int = synchronized(lock) { downloads.size }
+    fun downloadedBytes(): Long = synchronized(lock) { downloads.values.sumOf { File(it).length() } }
+
+    fun markDownloaded(id: String, path: String) {
+        synchronized(lock) { downloads[id] = path }
+        changed()
+    }
+
+    fun removeDownload(id: String): String? {
+        val p = synchronized(lock) { downloads.remove(id) }
+        changed()
+        return p
+    }
+
+    // ---------- persistence ----------
+    private fun changed() {
+        save()
+        notifyChanged()
+    }
+
+    private fun save() {
+        val json = synchronized(lock) { toJson().toString() }
+        writer.execute {
+            try {
+                val tmp = File(file.parentFile, file.name + ".tmp")
+                tmp.writeText(json)
+                tmp.renameTo(file)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun toJson(): JSONObject {
+        val o = JSONObject()
+        val needed = HashSet<String>()
+        collections.forEach { needed.addAll(it.trackIds) }
+        needed.addAll(liked); needed.addAll(recent); needed.addAll(downloads.keys)
+        o.put("tracks", JSONArray().apply { needed.forEach { id -> tracks[id]?.let { put(it.toJson()) } } })
+        o.put("collections", JSONArray().apply {
+            collections.forEach { c ->
+                put(
+                    JSONObject().put("id", c.id).put("name", c.name).put("query", c.query ?: JSONObject.NULL)
+                        .put("smart", c.smart).put("tracks", JSONArray(c.trackIds)).put("new", JSONArray(c.newIds.toList()))
+                        .put("updatedAt", c.updatedAt).put("keepOffline", c.keepOffline)
+                )
+            }
+        })
+        o.put("liked", JSONArray(liked))
+        o.put("recent", JSONArray(recent))
+        o.put("downloads", JSONObject().apply { downloads.forEach { (k, v) -> put(k, v) } })
+        return o
+    }
+
+    private fun load() {
+        if (!file.exists()) return
+        try {
+            val o = JSONObject(file.readText())
+            o.optJSONArray("tracks")?.let { arr ->
+                for (i in 0 until arr.length()) arr.optJSONObject(i)?.let(Track::fromJson)?.let { tracks[it.id] = it }
+            }
+            o.optJSONArray("collections")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val c = arr.optJSONObject(i) ?: continue
+                    collections.add(
+                        MusicCollection(
+                            id = c.optString("id"),
+                            name = c.optString("name"),
+                            query = if (c.isNull("query")) null else c.optString("query"),
+                            smart = c.optBoolean("smart"),
+                            trackIds = c.optJSONArray("tracks").strings(),
+                            newIds = c.optJSONArray("new").strings().toSet(),
+                            updatedAt = c.optLong("updatedAt"),
+                            keepOffline = c.optBoolean("keepOffline"),
+                        )
+                    )
+                }
+            }
+            liked.addAll(o.optJSONArray("liked").strings())
+            recent.addAll(o.optJSONArray("recent").strings())
+            o.optJSONObject("downloads")?.let { d ->
+                d.keys().forEach { k ->
+                    val p = d.optString(k)
+                    if (File(p).exists()) downloads[k] = p
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun JSONArray?.strings(): List<String> =
+        if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf { s -> s.isNotEmpty() } }
+}

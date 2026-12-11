@@ -1,63 +1,66 @@
 # DriveTube
 
-An Android app that is a mix of an ad-blocking browser and a music player:
+An Android app that is a music player, an ad-blocking YouTube browser, and a car player in one.
 
-- **Ad-free YouTube and web browsing.** Blocks ad and tracker servers on every site, removes
-  YouTube's ad data, fast-forwards and skips any video ad that still gets through, and hides
-  ad slots in the feed.
-- **Background play.** Keeps playing when you switch apps or the screen turns off, with
-  lock-screen and notification controls.
-- **Starts playing when the car connects.** When your phone connects to the car's Bluetooth,
-  DriveTube opens and continues what you were last playing, or a song or playlist you pinned.
-  Car display shows the title and artwork; steering-wheel buttons play, pause and skip.
-  It pauses automatically when the car disconnects.
-- **Library.** Save videos, songs and playlists, see Recently played, and choose what plays
-  in the car. YouTube Music works in it too (Menu › YouTube Music).
+## Music player
+- **Home** has collections that **update themselves** every 12 hours: *New releases*,
+  *Top songs right now*, *2020s hits*, *2010s hits*, *2000s hits*, *90s hits*, *80s hits*.
+  New songs get a **NEW** badge and you get a notification. Add your own collection with any search
+  (for example "90s Tamil hits", "A. R. Rahman", "Bollywood party") or paste a YouTube playlist link.
+- **Search** YouTube Music songs, **Like** songs, make **playlists**, see **Recently played**.
+- Lock-screen and notification controls, car display, steering-wheel buttons; pauses when
+  Bluetooth/headphones disconnect.
+
+## Uses less data
+- Music always streams **audio only**. On mobile data it uses the **data-saver** stream
+  (~50 kbps, about 1.5 MB per song) automatically; on Wi-Fi it uses normal quality (~128 kbps).
+- Songs you've played are **cached** (400 MB), so replaying them costs no data.
+- **Browser:** when you leave the app or the screen turns off during a YouTube video, it continues
+  as **audio only** (about 10× less data) and switches back to the video when you return.
+  Videos play at **360p** by default. Both can be changed in Settings.
+- Cover images use the small thumbnails.
+
+## Offline
+- Download any song (⋮ › Download), or a whole collection (**Keep offline**). Downloads wait for
+  Wi-Fi by default. **New releases** is kept offline automatically.
+- **Offline mode** (cloud icon on Home): only downloaded songs play and no data is used.
+  Without signal the app automatically plays only what's downloaded or cached.
+
+## Car
+When your phone connects to the car's Bluetooth, it starts playing **audio only**: what you were
+last playing, your car pick (a song, playlist or collection), your downloads shuffled (good for
+places with no signal), or New releases. Then the app goes into the background.
+
+One-time setup in **⋮ › Settings**: Step 1 *Display over other apps*, Step 2 *unrestricted battery*,
+then **Test it now**.
+
+## Ad-free browser
+Globe icon on Home. Blocks ad/tracker servers on every site, removes and skips YouTube ads,
+plays in the background. Menu › *Play as audio only* sends the current video to the music player.
 
 ## Install
+Repository › **Actions** › **DriveTube Android app** › latest successful run › download
+**DriveTube-apk**, unzip on the phone and open the APK. The app is rebuilt every Monday with the
+newest YouTube extractor; if search or playback stops working, install the newest build.
 
-1. Open the repository on GitHub › **Actions** › **DriveTube Android app** › the latest
-   successful run, and download the **DriveTube-apk** artifact (a zip containing the APK).
-2. Copy the APK to your phone and open it. Android asks you to allow installing from this
-   source the first time.
-
-To build it yourself: open `apps/drivetube` in Android Studio and press Run, or run
-`./gradlew assembleDebug` (needs the Android SDK).
-
-## Set up car autoplay (one time)
-
-Open **Menu › Settings**:
-
-1. **Step 1: Allow opening automatically.** Turn on *Display over other apps*. Android does not
-   let apps open themselves in the background without it.
-2. **Step 2: Allow background playback.** Choose *Allow* (unrestricted battery), so playback
-   isn't paused when the screen is off.
-3. **My car** (optional). Pick your car from the paired Bluetooth devices. If you don't, any
-   Bluetooth device that reports itself as a car stereo or hands-free kit counts.
-4. **What to play.** *Resume what I was last playing*, or *My car pick* (long-press anything in
-   the Library and choose *Play this when the car connects*).
-5. Tap **Test it now** to check it.
-
-If Step 1 is not allowed, you get a "Car connected — tap to play" notification instead.
-
-## Notes and limits
-
-- Android only. iPhones don't let apps start by themselves when Bluetooth connects.
-- YouTube changes its site often. If ads start getting through, the rules in
-  `app/src/main/assets/inject.js` and `AdBlocker.kt` need an update.
-- Blocking YouTube ads and playing in the background is against YouTube's terms of service,
-  so the app can't go on the Google Play Store. It's for your own phone (sideloading).
-- Google may refuse sign-in inside apps like this one. Everything works without signing in;
-  use the Library to keep your favourites.
+## Notes
+- Android only.
+- Uses [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPLv3) for YouTube
+  search, playlists and audio. If you share this app, share its source under the GPL as well.
+- Blocking ads, background play and downloading from YouTube are against YouTube's terms of
+  service; the app can't be on the Play Store and is meant for your own phone. YouTube Premium is
+  the official way to get offline YouTube Music.
+- Google may refuse sign-in inside the browser; nothing in the app needs an account.
 
 ## How it works
-
 | File | Job |
 |---|---|
-| `MainActivity.kt` | The browser: address bar, WebView, mini player, fullscreen video |
-| `assets/inject.js` | Runs in every page: background play, YouTube ad removal/skipping, reports what's playing |
-| `AdBlocker.kt` | Blocks requests to ad/tracker hosts and YouTube ad endpoints |
-| `PlaybackService.kt` | Foreground service + media session: notification, lock screen, car display and buttons |
-| `BluetoothReceiver.kt`, `CarAutoplay.kt` | Detect the car connecting and start playback |
-| `LibraryActivity.kt`, `Prefs.kt` | Saved items, recently played, resume position |
-| `SettingsActivity.kt` | Car autoplay setup and ad-block options |
+| `MusicActivity.kt`, `CollectionActivity.kt`, `NowPlayingActivity.kt`, `MusicUi.kt` | Music screens |
+| `MusicService.kt`, `MusicPlayer.kt` | Audio player (Media3 ExoPlayer + media session) |
+| `YouTubeMusic.kt` | Search, playlists, audio-only streams via NewPipe Extractor |
+| `MusicCache.kt` | Downloaded files → cache → stream; picks data-saver quality on mobile data |
+| `Downloads.kt` | Offline downloads (WorkManager, Wi-Fi only by default) |
+| `LibraryUpdater.kt` | Auto-updating collections and new-release notifications |
+| `MusicStore.kt` | Library: collections, liked, downloads, recently played |
+| `MainActivity.kt`, `assets/inject.js`, `AdBlocker.kt`, `PlaybackService.kt` | Ad-blocking browser, background video, audio-only switch |
+| `BluetoothReceiver.kt`, `CarAutoplay.kt` | Start playing when the car connects |

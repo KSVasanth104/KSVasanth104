@@ -22,14 +22,7 @@ object CarAutoplay {
             Prefs.lastTrigger = now
         }
 
-        // The app is already open with something loaded: just press play.
-        if (PlayerBridge.webView != null && PlayerBridge.state.hasMedia && MediaUrls.isMedia(PlayerBridge.state.url)) {
-            PlayerBridge.play()
-            PlaybackService.start(ctx)
-            return
-        }
-
-        val intent = Intent(ctx, MainActivity::class.java)
+        val intent = Intent(ctx, MusicActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(EXTRA_CAR, true)
 
@@ -40,6 +33,17 @@ object CarAutoplay {
                 return
             } catch (_: Exception) {
             }
+        }
+        // Can't open: if something is loaded, try to just press play (works when battery use is unrestricted).
+        val c = MusicPlayer.controller
+        if (Prefs.lastSource == "music" && c != null && c.mediaItemCount > 0) {
+            c.play()
+            return
+        }
+        if (PlayerBridge.webView != null && PlayerBridge.state.hasMedia && MediaUrls.isMedia(PlayerBridge.state.url)) {
+            PlayerBridge.play()
+            PlaybackService.start(ctx)
+            return
         }
         showTapToPlay(ctx, intent)
     }

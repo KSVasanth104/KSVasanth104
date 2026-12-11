@@ -76,6 +76,21 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
+            listOf(Prefs.KEY_AUTO_UPDATE, Prefs.KEY_UPDATE_WIFI).forEach { key ->
+                findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
+                    view?.post { context?.let { LibraryUpdater.schedule(it) } }
+                    true
+                }
+            }
+
+            findPreference<Preference>("storage")?.setOnPreferenceClickListener {
+                startActivity(
+                    Intent(requireContext(), CollectionActivity::class.java)
+                        .putExtra(CollectionActivity.EXTRA_ID, MusicStore.DOWNLOADS)
+                )
+                true
+            }
+
             findPreference<Preference>("update_filters")?.setOnPreferenceClickListener { pref ->
                 pref.summary = "Downloading…"
                 AdBlocker.downloadFullList(requireContext().applicationContext) { ok, count ->
@@ -112,6 +127,10 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("perm_battery")?.summary =
                 if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) "✓ Unrestricted"
                 else "Stops Android from pausing playback when the screen is off. Tap and choose Allow."
+            findPreference<Preference>("storage")?.summary =
+                "${MusicStore.downloadCount()} songs · " +
+                    android.text.format.Formatter.formatShortFileSize(ctx, MusicStore.downloadedBytes()) + " · tap to manage"
+            findPreference<androidx.preference.SwitchPreferenceCompat>(Prefs.KEY_OFFLINE)?.isChecked = Prefs.offlineMode
             findPreference<Preference>("update_filters")?.summary =
                 "Blocking ${"%,d".format(AdBlocker.count)} ad and tracker hosts. Tap to download ~80,000 more."
         }

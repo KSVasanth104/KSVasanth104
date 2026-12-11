@@ -14,8 +14,19 @@ object Prefs {
     const val KEY_DEVICES = "car_devices"
     const val KEY_ADBLOCK = "adblock_enabled"
     const val KEY_HOME = "home_url"
+    const val KEY_AUDIO_QUALITY = "audio_quality"
+    const val KEY_OFFLINE = "offline_mode"
+    const val KEY_WIFI_DOWNLOADS = "wifi_only_downloads"
+    const val KEY_AUTO_UPDATE = "auto_update"
+    const val KEY_UPDATE_WIFI = "update_wifi_only"
+    const val KEY_NOTIFY_NEW = "notify_new"
+    const val KEY_BG_AUDIO = "bg_audio_only"
+    const val KEY_VIDEO_QUALITY = "video_quality"
+
     const val SOURCE_RESUME = "resume"
     const val SOURCE_FAVORITE = "favorite"
+    const val SOURCE_DOWNLOADS = "downloads"
+    const val SOURCE_NEW = "new"
 
     const val DEFAULT_HOME = "https://m.youtube.com/"
     const val MUSIC_HOME = "https://music.youtube.com/"
@@ -23,11 +34,15 @@ object Prefs {
     private const val KEY_LAST_URL = "last_url"
     private const val KEY_LAST_TITLE = "last_title"
     private const val KEY_LAST_POS = "last_position"
+    private const val KEY_LAST_SOURCE = "last_source"
     private const val KEY_CAR_URL = "car_pick_url"
     private const val KEY_CAR_TITLE = "car_pick_title"
     private const val KEY_LIBRARY = "library"
     private const val KEY_RECENT = "recent"
     private const val KEY_LAST_TRIGGER = "last_trigger"
+    private const val KEY_QUEUE = "music_queue"
+    private const val KEY_QUEUE_INDEX = "music_queue_index"
+    private const val KEY_QUEUE_POS = "music_queue_pos"
     private const val MAX_RECENT = 30
 
     private lateinit var sp: SharedPreferences
@@ -42,6 +57,20 @@ object Prefs {
     val adblockEnabled: Boolean get() = sp.getBoolean(KEY_ADBLOCK, true)
     val homeUrl: String get() = sp.getString(KEY_HOME, null)?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_HOME
 
+    /** auto | saver | normal | high */
+    val audioQuality: String get() = sp.getString(KEY_AUDIO_QUALITY, "auto") ?: "auto"
+    val wifiOnlyDownloads: Boolean get() = sp.getBoolean(KEY_WIFI_DOWNLOADS, true)
+    val autoUpdate: Boolean get() = sp.getBoolean(KEY_AUTO_UPDATE, true)
+    val updateWifiOnly: Boolean get() = sp.getBoolean(KEY_UPDATE_WIFI, false)
+    val notifyNew: Boolean get() = sp.getBoolean(KEY_NOTIFY_NEW, true)
+    val bgAudioOnly: Boolean get() = sp.getBoolean(KEY_BG_AUDIO, true)
+    /** auto | large (480p) | medium (360p) | small (240p) | tiny (144p) */
+    val videoQuality: String get() = sp.getString(KEY_VIDEO_QUALITY, "medium") ?: "medium"
+
+    var offlineMode: Boolean
+        get() = sp.getBoolean(KEY_OFFLINE, false)
+        set(v) = sp.edit().putBoolean(KEY_OFFLINE, v).apply()
+
     var lastUrl: String?
         get() = sp.getString(KEY_LAST_URL, null)
         set(v) = sp.edit().putString(KEY_LAST_URL, v).apply()
@@ -54,10 +83,16 @@ object Prefs {
         get() = sp.getFloat(KEY_LAST_POS, 0f)
         set(v) = sp.edit().putFloat(KEY_LAST_POS, v).apply()
 
+    /** "music" (native player) or "web" (browser) — what to resume in the car. */
+    var lastSource: String
+        get() = sp.getString(KEY_LAST_SOURCE, "music") ?: "music"
+        set(v) = sp.edit().putString(KEY_LAST_SOURCE, v).apply()
+
     var lastTrigger: Long
         get() = sp.getLong(KEY_LAST_TRIGGER, 0L)
         set(v) = sp.edit().putLong(KEY_LAST_TRIGGER, v).apply()
 
+    /** A YouTube link, or "collection:<id>". */
     var carPick: SavedItem?
         get() {
             val url = sp.getString(KEY_CAR_URL, null) ?: return null
@@ -69,6 +104,7 @@ object Prefs {
 
     fun setAutoplaySource(source: String) = sp.edit().putString(KEY_SOURCE, source).apply()
 
+    // ---- Saved web pages (browser library) ----
     fun library(): List<SavedItem> = readList(KEY_LIBRARY)
 
     fun addToLibrary(item: SavedItem) {
@@ -88,6 +124,26 @@ object Prefs {
     }
 
     fun clearRecent() = writeList(KEY_RECENT, emptyList())
+
+    // ---- Music queue (for resuming) ----
+    fun saveQueue(tracks: List<Track>, index: Int, positionMs: Long) {
+        val arr = JSONArray()
+        tracks.forEach { arr.put(it.toJson()) }
+        sp.edit().putString(KEY_QUEUE, arr.toString()).putInt(KEY_QUEUE_INDEX, index)
+            .putLong(KEY_QUEUE_POS, positionMs).apply()
+    }
+
+    fun loadQueue(): Triple<List<Track>, Int, Long>? {
+        val raw = sp.getString(KEY_QUEUE, null) ?: return null
+        val tracks = try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(Track::fromJson) }
+        } catch (_: Exception) {
+            return null
+        }
+        if (tracks.isEmpty()) return null
+        return Triple(tracks, sp.getInt(KEY_QUEUE_INDEX, 0).coerceIn(0, tracks.size - 1), sp.getLong(KEY_QUEUE_POS, 0))
+    }
 
     private fun readList(key: String): List<SavedItem> {
         val raw = sp.getString(key, null) ?: return emptyList()

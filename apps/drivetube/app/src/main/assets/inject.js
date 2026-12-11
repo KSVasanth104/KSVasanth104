@@ -198,9 +198,29 @@
     }
   }
 
+  // ---------- 2d. Lower video quality to save data ----------
+  var wantQuality = null;
+  try { wantQuality = window.DriveTubeAndroid ? window.DriveTubeAndroid.videoQuality() : null; } catch (e) {}
+  var qualityUrl = null;
+  var qualityTries = 0;
+  function applyQuality() {
+    if (!isYT || !isTop || !wantQuality || wantQuality === 'auto') return;
+    if (qualityUrl !== location.href) { qualityUrl = location.href; qualityTries = 0; }
+    if (qualityTries > 20 || adShowing()) return;
+    var p = document.getElementById('movie_player');
+    if (!p || typeof p.setPlaybackQualityRange !== 'function') return;
+    try {
+      if (typeof p.getPlaybackQuality === 'function' && p.getPlaybackQuality() === wantQuality) { qualityTries = 99; return; }
+      qualityTries++;
+      p.setPlaybackQualityRange(wantQuality, wantQuality);
+      if (typeof p.setPlaybackQuality === 'function') p.setPlaybackQuality(wantQuality);
+    } catch (e) {}
+  }
+
   function tick() {
     try {
       handleAds(mainVideo());
+      applyQuality();
       // Stops YouTube's "Video paused. Continue watching?" prompt.
       if (isYT) window._lact = Date.now();
       report(false);

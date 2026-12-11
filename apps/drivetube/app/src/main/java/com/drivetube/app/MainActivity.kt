@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -62,8 +63,12 @@ class MainActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var autoplayTries = 0
     private var pendingSeek: Double? = null
+    private var userLeft = false
+    /** Video that was switched to audio-only when the app went to the background. */
+    private var handedOffId: String? = null
 
     private val stateListener: (PlayerState) -> Unit = { s ->
+        if (s.playing && visible) MusicPlayer.pause() // only one thing plays at a time
         renderMiniPlayer(s)
         maybeStartService(s)
         maybeApplySeek(s)
@@ -145,14 +150,57 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         visible = true
+        userLeft = false
+        takeBackFromAudio()
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        userLeft = true
     }
 
     override fun onStop() {
         // Deliberately NOT calling webView.onPause(): playback continues in the background.
         visible = false
         val s = PlayerBridge.state
-        if (s.playing && !PlaybackService.running) PlaybackService.start(this)
+        val screenOff = !getSystemService(PowerManager::class.java).isInteractive
+        if ((userLeft || screenOff) && handOffToAudio(s)) {
+            // Now playing as audio only.
+        } else if (s.playing && !PlaybackService.running) {
+            PlaybackService.start(this)
+        }
         super.onStop()
+    }
+
+    /**
+     * Data saver: when you leave the app (or the screen turns off) during a YouTube video,
+     * continue the same video as audio only in the music player.
+     */
+    private fun handOffToAudio(s: PlayerState): Boolean {
+        if (!Prefs.bgAudioOnly || !s.playing || s.isAd || !MediaUrls.isMedia(s.url)) return false
+        val id = MediaUrls.videoId(s.url) ?: return false
+        PlayerBridge.pause()
+        val ok = MusicPlayer.playYouTube(this, s.url, (s.position * 1000).toLong(), s.title, s.artist)
+        if (!ok) {
+            PlayerBridge.play()
+            return false
+        }
+        handedOffId = id
+        PlaybackService.stop(this)
+        return true
+    }
+
+    /** Back in the browser: switch the audio back to the video at the same spot. */
+    private fun takeBackFromAudio() {
+        val id = handedOffId ?: return
+        handedOffId = null
+        val c = MusicPlayer.controller ?: return
+        if (c.currentMediaItem?.mediaId != id) return
+        val wasPlaying = c.isPlaying
+        val pos = c.currentPosition / 1000.0
+        c.pause()
+        PlayerBridge.seekTo(pos)
+        if (wasPlaying) PlayerBridge.play()
     }
 
     override fun onDestroy() {
@@ -337,6 +385,8 @@ class MainActivity : AppCompatActivity() {
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_home -> load(Prefs.homeUrl)
+                R.id.action_player -> startActivity(Intent(this, MusicActivity::class.java))
+                R.id.action_audio -> playAsAudio()
                 R.id.action_music -> load(Prefs.MUSIC_HOME)
                 R.id.action_save -> saveCurrent()
                 R.id.action_library -> startActivity(Intent(this, LibraryActivity::class.java))
@@ -352,6 +402,19 @@ class MainActivity : AppCompatActivity() {
             true
         }
         popup.show()
+    }
+
+    private fun playAsAudio() {
+        val s = PlayerBridge.state
+        val url = webView.url
+        if (url == null || !MediaUrls.isMedia(url)) {
+            Toast.makeText(this, "Open a YouTube video or song first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        PlayerBridge.pause()
+        if (MusicPlayer.playYouTube(this, url, (s.position * 1000).toLong(), s.title, s.artist)) {
+            startActivity(Intent(this, NowPlayingActivity::class.java))
+        }
     }
 
     private fun saveCurrent() {
@@ -393,11 +456,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleIntent(intent: Intent?): Boolean {
         intent ?: return false
-        if (intent.getBooleanExtra(CarAutoplay.EXTRA_CAR, false)) {
-            intent.removeExtra(CarAutoplay.EXTRA_CAR)
-            startCarAutoplay()
-            return true
-        }
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString?.let {
                 load(it)
@@ -411,32 +469,6 @@ class MainActivity : AppCompatActivity() {
                 }
         }
         return false
-    }
-
-    private fun startCarAutoplay() {
-        val s = PlayerBridge.state
-        if (s.hasMedia && MediaUrls.isMedia(webView.url)) {
-            beginAutoplay()
-            return
-        }
-        val pick = Prefs.carPick
-        val url: String?
-        val seek: Double?
-        if (Prefs.autoplaySource == Prefs.SOURCE_FAVORITE && pick != null) {
-            url = pick.url
-            seek = null
-        } else {
-            url = Prefs.lastUrl
-            seek = Prefs.lastPosition.toDouble()
-        }
-        if (url == null) {
-            Toast.makeText(this, "Play something first, then it will resume in the car", Toast.LENGTH_LONG).show()
-            load(Prefs.homeUrl)
-            return
-        }
-        pendingSeek = seek?.takeIf { it > 5 }
-        load(url)
-        beginAutoplay()
     }
 
     private fun beginAutoplay() {

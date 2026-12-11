@@ -9,7 +9,7 @@
             app:defaultValue="true"
             app:iconSpaceReserved="false"
             app:key="autoplay_enabled"
-            app:summary="Like a music app: starts playing as soon as your phone connects to the car's Bluetooth"
+            app:summary="Starts playing (audio only) as soon as your phone connects to the car's Bluetooth"
             app:title="Play when the car connects" />
 
         <ListPreference
@@ -41,6 +41,80 @@
             app:key="test_car"
             app:summary="Pretends your car just connected"
             app:title="Test it now" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="Data saving and offline">
+
+        <ListPreference
+            app:defaultValue="auto"
+            app:entries="@array/audio_quality_entries"
+            app:entryValues="@array/audio_quality_values"
+            app:iconSpaceReserved="false"
+            app:key="audio_quality"
+            app:title="Music quality"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="bg_audio_only"
+            app:summary="When you leave the browser or the screen turns off, a YouTube video keeps playing as audio only. Uses about 10× less data."
+            app:title="Audio only in the background" />
+
+        <ListPreference
+            app:defaultValue="medium"
+            app:entries="@array/video_quality_entries"
+            app:entryValues="@array/video_quality_values"
+            app:iconSpaceReserved="false"
+            app:key="video_quality"
+            app:title="Video quality in the browser"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="wifi_only_downloads"
+            app:summary="Songs you download wait for Wi-Fi"
+            app:title="Download on Wi-Fi only" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:iconSpaceReserved="false"
+            app:key="offline_mode"
+            app:summary="Only play downloaded songs and use no data"
+            app:title="Offline mode" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="storage"
+            app:title="Downloaded music" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="Library updates">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="auto_update"
+            app:summary="Every 12 hours, refresh New releases, Top songs and the decade collections"
+            app:title="Update my library automatically" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:iconSpaceReserved="false"
+            app:key="update_wifi_only"
+            app:summary="Updates only download song lists (very little data)"
+            app:title="Update on Wi-Fi only" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="notify_new"
+            app:title="Tell me about new songs" />
     </PreferenceCategory>
 
     <PreferenceCategory

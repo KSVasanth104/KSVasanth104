@@ -6,6 +6,9 @@ on:
       - "apps/drivetube/**"
       - ".github/workflows/drivetube-android.yml"
   workflow_dispatch:
+  # Rebuild weekly so the APK always has the newest YouTube extractor.
+  schedule:
+    - cron: "17 3 * * 1"
 
 jobs:
   build:
@@ -23,10 +26,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Find newest NewPipe Extractor release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/TeamNewPipe/NewPipeExtractor/releases/latest | jq -r .tag_name || true)
+          echo "Latest NewPipe Extractor: $TAG"
+          echo "NPE_VERSION=$TAG" >> "$GITHUB_ENV"
+
       - name: Build APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon assembleDebug -PnewpipeExtractorVersion="${NPE_VERSION}"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

@@ -62,6 +62,10 @@ object PlayerBridge {
 
 /** Receives player updates from inject.js. Called on a WebView background thread. */
 class JsInterface {
+    /** Preferred YouTube video quality (data saving): auto | large | medium | small | tiny. */
+    @JavascriptInterface
+    fun videoQuality(): String = Prefs.videoQuality
+
     @JavascriptInterface
     fun onState(json: String) {
         try {
@@ -98,6 +102,7 @@ object StateRecorder {
         if (!s.hasMedia || s.isAd || s.title.isBlank() || !MediaUrls.isMedia(s.url)) return
         val url = MediaUrls.canonical(s.url)
         if (s.playing) {
+            if (Prefs.lastSource != "web") Prefs.lastSource = "web"
             val key = "$url|${s.title}"
             if (key != lastKey) {
                 lastKey = key

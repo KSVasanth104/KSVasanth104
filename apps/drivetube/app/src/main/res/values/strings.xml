@@ -5,10 +5,40 @@
     <string name="url_hint">Search YouTube or type a web address</string>
     <string-array name="source_entries">
         <item>Resume what I was last playing</item>
-        <item>My car pick (set it in Library)</item>
+        <item>My car pick (a song, playlist or collection)</item>
+        <item>My downloads, shuffled (works without signal)</item>
+        <item>New releases</item>
     </string-array>
     <string-array name="source_values">
         <item>resume</item>
         <item>favorite</item>
+        <item>downloads</item>
+        <item>new</item>
+    </string-array>
+    <string-array name="audio_quality_entries">
+        <item>Auto: data saver on mobile data, normal on Wi-Fi</item>
+        <item>Data saver (~50 kbps, about 1.5 MB per song)</item>
+        <item>Normal (~128 kbps)</item>
+        <item>High (best available)</item>
+    </string-array>
+    <string-array name="audio_quality_values">
+        <item>auto</item>
+        <item>saver</item>
+        <item>normal</item>
+        <item>high</item>
+    </string-array>
+    <string-array name="video_quality_entries">
+        <item>Let YouTube decide</item>
+        <item>480p</item>
+        <item>360p (saves data)</item>
+        <item>240p</item>
+        <item>144p (lowest data)</item>
+    </string-array>
+    <string-array name="video_quality_values">
+        <item>auto</item>
+        <item>large</item>
+        <item>medium</item>
+        <item>small</item>
+        <item>tiny</item>
     </string-array>
 </resources>
