@@ -69,6 +69,10 @@ object MusicStore {
     private val autoMoods = listOf("gym", "motivation", "philosophy", "love", "travel")
     private var moodsSeeded = false
 
+    /** Raise when the built-in collections' searches change, so existing libraries pick them up. */
+    private const val DEFAULTS_VERSION = 2
+    private var defaultsVersion = 0
+
     private fun moodCollection(m: Mood, language: String): MusicCollection {
         val any = language.isBlank() || language.equals("Any", true)
         val query = when {
@@ -168,7 +172,10 @@ object MusicStore {
         // Only on a language change (or a new built-in collection), so a collection whose search
         // you edited keeps your search.
         val missing = defaultIds.any { id -> id !in removedDefaults && collection(id) == null }
-        if (appliedLanguage != Prefs.musicLanguage || missing) applyLanguage(Prefs.musicLanguage)
+        if (appliedLanguage != Prefs.musicLanguage || missing || defaultsVersion < DEFAULTS_VERSION) {
+            defaultsVersion = DEFAULTS_VERSION
+            applyLanguage(Prefs.musicLanguage)
+        }
         if (!moodsSeeded) {
             moodsSeeded = true
             if (addMoods(autoMoods).isEmpty()) save()
@@ -412,6 +419,7 @@ object MusicStore {
         o.put("downloads", JSONObject().apply { downloads.forEach { (k, v) -> put(k, v) } })
         o.put("language", appliedLanguage ?: JSONObject.NULL)
         o.put("moodsSeeded", moodsSeeded)
+        o.put("defaultsVersion", defaultsVersion)
         o.put("removedDefaults", JSONArray(removedDefaults.toList()))
         o.put("drive", JSONObject().apply { drive.forEach { (k, v) -> put(k, v) } })
         return o
@@ -450,6 +458,7 @@ object MusicStore {
                 }
             }
             moodsSeeded = o.optBoolean("moodsSeeded")
+            defaultsVersion = o.optInt("defaultsVersion")
             appliedLanguage = if (o.isNull("language")) null else o.optString("language")
             removedDefaults.addAll(o.optJSONArray("removedDefaults").strings())
             o.optJSONObject("drive")?.let { d -> d.keys().forEach { k -> drive[k] = d.optString(k) } }
