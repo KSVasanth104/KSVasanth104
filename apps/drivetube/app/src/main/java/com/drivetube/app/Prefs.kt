@@ -31,6 +31,7 @@ object Prefs {
     const val SOURCE_FAVORITE = "favorite"
     const val SOURCE_DOWNLOADS = "downloads"
     const val SOURCE_NEW = "new"
+    const val SOURCE_TRENDING = "trending"
 
     const val DEFAULT_HOME = "https://m.youtube.com/"
     const val MUSIC_HOME = "https://music.youtube.com/"

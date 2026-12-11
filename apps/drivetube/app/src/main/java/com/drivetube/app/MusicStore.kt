@@ -99,7 +99,12 @@ object MusicStore {
         return added
     }
 
-    private val defaultIds = listOf("foryou", "new", "top", "2020s", "2010s", "2000s", "90s", "80s")
+    /** Replaced by the current year when a collection updates, so it never goes stale. */
+    const val YEAR = "{year}"
+
+    fun searchText(query: String): String = query.replace(YEAR, java.time.Year.now().toString())
+
+    private val defaultIds = listOf("foryou", "new", "trending", "top", "2020s", "2010s", "2000s", "90s", "80s")
 
     /** The built-in auto-updating collections, in the chosen music language. */
     private fun defaultsFor(language: String): List<MusicCollection> {
@@ -108,7 +113,8 @@ object MusicStore {
         val q = l.lowercase()
         return listOf(
             MusicCollection("foryou", "For you", FOR_YOU_QUERY, true),
-            MusicCollection("new", if (any) "New releases" else "New ${l}songs", if (any) "new music this week" else "new ${q}songs", true, keepOffline = true),
+            MusicCollection("new", if (any) "New releases" else "New ${l}songs", if (any) "new music this week" else "new ${q}songs $YEAR", true, keepOffline = true),
+            MusicCollection("trending", if (any) "Trending now" else "Trending ${l}songs", if (any) "trending songs $YEAR" else "trending ${q}songs $YEAR", true),
             MusicCollection("top", if (any) "Top songs right now" else "Top ${l}songs", if (any) "top 100 songs" else "top ${q}songs", true),
             MusicCollection("2020s", "2020s ${l}hits", "2020s ${q}hits", true),
             MusicCollection("2010s", "2010s ${l}hits", "2010s ${q}hits", true),

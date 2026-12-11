@@ -143,7 +143,7 @@ class CollectionActivity : AppCompatActivity() {
         val parts = mutableListOf("${tracks.size} songs", "$downloaded downloaded")
         if (c?.smart == true) {
             parts += if (c.updatedAt > 0) "updated ${DateUtils.getRelativeTimeSpanString(c.updatedAt)}" else "not loaded yet"
-            if (c.query?.startsWith("@") == false) parts += "search: \"${c.query}\""
+            if (c.query?.startsWith("@") == false) parts += "search: \"${MusicStore.searchText(c.query ?: "")}\""
         }
         details.text = parts.joinToString(" · ")
 

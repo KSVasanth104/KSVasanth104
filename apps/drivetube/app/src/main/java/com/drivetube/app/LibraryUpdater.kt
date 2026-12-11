@@ -72,7 +72,7 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
                 if (!c.smart || (only != null && c.id != only)) continue
                 try {
                     val tracks = if (query == MusicStore.FOR_YOU_QUERY) Recommender.forYou()
-                    else Recommender.collection(query, c.trackIds)
+                    else Recommender.collection(MusicStore.searchText(query), c.trackIds)
                     if (tracks.isEmpty()) continue
                     val fresh = MusicStore.updateCollection(c.id, tracks)
                     if (fresh.isNotEmpty()) report += c.name to fresh.size

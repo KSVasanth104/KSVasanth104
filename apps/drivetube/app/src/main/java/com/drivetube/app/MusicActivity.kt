@@ -465,6 +465,7 @@ class MusicActivity : AppCompatActivity() {
             Prefs.SOURCE_FAVORITE -> playPick() || resume()
             Prefs.SOURCE_DOWNLOADS -> MusicPlayer.shuffle(this, MusicStore.tracksOf(MusicStore.DOWNLOADS)) || resume()
             Prefs.SOURCE_NEW -> MusicPlayer.shuffle(this, MusicStore.tracksOf("new")) || resume()
+            Prefs.SOURCE_TRENDING -> MusicPlayer.shuffle(this, MusicStore.tracksOf("trending")) || resume()
             else -> resume()
         }
         if (!started) {

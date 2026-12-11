@@ -4,7 +4,7 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 
 ## Music player
 - **Home** has collections that **update themselves** every 12 hours, in your **music language**
-  (Tamil by default; Settings › Music language): *New Tamil songs*, *Top Tamil songs*,
+  (Tamil by default; Settings › Music language): *New Tamil songs*, *Trending Tamil songs*, *Top Tamil songs*,
   *2020s/2010s/2000s/90s/80s Tamil hits*. New songs get a **NEW** badge and you get a notification.
   Add your own collection with any search (for example "A. R. Rahman", "Ilaiyaraaja 80s") or paste
   a YouTube playlist link. Changing the language reloads the built-in collections straight away.
