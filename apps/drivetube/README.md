@@ -39,9 +39,12 @@ Globe icon on Home. Blocks ad/tracker servers on every site, removes and skips Y
 plays in the background. Menu › *Play as audio only* sends the current video to the music player.
 
 ## Install
-Repository › **Actions** › **DriveTube Android app** › latest successful run › download
-**DriveTube-apk**, unzip on the phone and open the APK. The app is rebuilt every Monday with the
-newest YouTube extractor; if search or playback stops working, install the newest build.
+On your Android phone, open this link. It downloads the newest APK straight away:
+
+**https://github.com/KSVasanth104/KSVasanth104/releases/download/drivetube-latest/DriveTube.apk**
+
+Open the downloaded file to install (allow installing from your browser the first time).
+Every new build replaces the file behind the same link, so reinstalling from it updates the app.
 
 ## Notes
 - Android only.

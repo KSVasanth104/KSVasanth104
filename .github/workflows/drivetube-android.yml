@@ -10,6 +10,9 @@ on:
   schedule:
     - cron: "17 3 * * 1"
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,3 +49,17 @@ jobs:
           name: DriveTube-apk
           path: apps/drivetube/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish APK to a fixed download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk DriveTube.apk
+          TAG=drivetube-latest
+          NOTES="Latest DriveTube build ($(date -u +'%Y-%m-%d %H:%M UTC'), commit ${GITHUB_SHA::7}, NewPipe Extractor ${NPE_VERSION}). Download DriveTube.apk on your Android phone and open it to install."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "DriveTube (latest)" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" DriveTube.apk --clobber
