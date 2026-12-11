@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="Car autoplay">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="autoplay_enabled"
+            app:summary="Like a music app: starts playing as soon as your phone connects to the car's Bluetooth"
+            app:title="Play when the car connects" />
+
+        <ListPreference
+            app:defaultValue="resume"
+            app:entries="@array/source_entries"
+            app:entryValues="@array/source_values"
+            app:iconSpaceReserved="false"
+            app:key="autoplay_source"
+            app:title="What to play"
+            app:useSimpleSummaryProvider="true" />
+
+        <MultiSelectListPreference
+            app:iconSpaceReserved="false"
+            app:key="car_devices"
+            app:title="My car" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="perm_overlay"
+            app:title="Step 1: Allow opening automatically" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="perm_battery"
+            app:title="Step 2: Allow background playback" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="test_car"
+            app:summary="Pretends your car just connected"
+            app:title="Test it now" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="Ad blocking">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="adblock_enabled"
+            app:summary="Skips YouTube ads and blocks ad and tracker servers on every site"
+            app:title="Block ads and trackers" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="update_filters"
+            app:title="Download the full block list" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="Browser">
+
+        <EditTextPreference
+            app:defaultValue="https://m.youtube.com/"
+            app:iconSpaceReserved="false"
+            app:key="home_url"
+            app:title="Home page"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+</PreferenceScreen>

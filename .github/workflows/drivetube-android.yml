@@ -1,0 +1,36 @@
+name: DriveTube Android app
+
+on:
+  push:
+    paths:
+      - "apps/drivetube/**"
+      - ".github/workflows/drivetube-android.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/drivetube
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DriveTube-apk
+          path: apps/drivetube/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
