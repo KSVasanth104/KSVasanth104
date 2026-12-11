@@ -104,6 +104,10 @@ repository's private GitHub Actions cache, not in the code. GitHub drops a cache
 7 days; if that happens the next build gets a new key, and you uninstall once more and redo step 4
 of the Google Drive setup with the new SHA-1.
 
+## Privacy
+See [PRIVACY.md](PRIVACY.md): no servers, no ads, no analytics; Google Drive access is limited to
+the files the app creates.
+
 ## Notes
 - Android only.
 - Uses [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPLv3) for YouTube
