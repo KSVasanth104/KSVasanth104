@@ -6,9 +6,9 @@ on:
       - "apps/drivetube/**"
       - ".github/workflows/drivetube-android.yml"
   workflow_dispatch:
-  # Rebuild weekly so the APK always has the newest YouTube extractor.
+  # Rebuild twice a week: newest YouTube extractor, and keeps the signing key in the cache alive.
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * 1,4"
 
 permissions:
   contents: write

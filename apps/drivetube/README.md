@@ -95,7 +95,7 @@ Every new build replaces the file behind the same link, so reinstalling from it 
 
 **Updates:** the app checks the link twice a day and shows an *"Update available"* notification
 when there's a newer build (also *Settings › Check for app updates*). Tap it, open the download and
-tap Install. Your music and settings stay. The download link is rebuilt every Monday with the newest
+tap Install. Your music and settings stay. The download link is rebuilt every Monday and Thursday with the newest
 YouTube support, and whenever the app changes.
 
 **Version 3.0 and later are signed with one fixed key**, so later updates install over the top.
