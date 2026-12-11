@@ -143,7 +143,7 @@ class CollectionActivity : AppCompatActivity() {
         val parts = mutableListOf("${tracks.size} songs", "$downloaded downloaded")
         if (c?.smart == true) {
             parts += if (c.updatedAt > 0) "updated ${DateUtils.getRelativeTimeSpanString(c.updatedAt)}" else "not loaded yet"
-            parts += "search: \"${c.query}\""
+            if (c.query?.startsWith("@") == false) parts += "search: \"${c.query}\""
         }
         details.text = parts.joinToString(" · ")
 
@@ -164,6 +164,7 @@ class CollectionActivity : AppCompatActivity() {
         empty.text = when {
             id == MusicStore.DOWNLOADS -> "No downloads yet. Use ⋮ › Download on a song, or \"Keep offline\" on a collection."
             id == MusicStore.LIKED -> "Songs you like appear here."
+            c?.query == MusicStore.FOR_YOU_QUERY -> "Play some music: songs you finish, like and skip teach the app what to put here. It refreshes every 12 hours."
             id == MusicStore.DRIVE -> "Nothing in Google Drive yet. Turn on Settings › Save downloads to Google Drive."
             c?.smart == true && LibraryUpdater.running -> "Loading songs…"
             c?.smart == true -> "No songs yet. Tap Update when you're online."

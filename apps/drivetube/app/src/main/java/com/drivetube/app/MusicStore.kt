@@ -46,7 +46,60 @@ object MusicStore {
     const val DRIVE = "gdrive"
     private const val MAX_RECENT = 100
 
-    private val defaultIds = listOf("new", "top", "2020s", "2010s", "2000s", "90s", "80s")
+    const val FOR_YOU_QUERY = "@foryou"
+
+    /** Genres / moods. [search] gets the music language in front of it. */
+    class Mood(val key: String, val title: String, val search: String, val tamil: String? = null)
+
+    val moods = listOf(
+        Mood("gym", "Gym workout", "gym workout songs", "tamil gym workout mass songs"),
+        Mood("motivation", "Motivation", "motivational songs", "tamil motivational songs"),
+        Mood("philosophy", "Philosophy", "philosophical songs", "tamil thathuva padalgal philosophical songs"),
+        Mood("love", "Love", "love songs", "tamil love songs"),
+        Mood("travel", "Travel", "travel road trip songs", "tamil travel road trip songs"),
+        Mood("melody", "Melodies", "melody songs", "tamil melody songs"),
+        Mood("party", "Dance & party", "dance party songs", "tamil kuthu dance songs"),
+        Mood("sad", "Sad songs", "sad songs", "tamil sad songs"),
+        Mood("devotional", "Devotional", "devotional songs", "tamil devotional songs"),
+        Mood("chill", "Chill & lo-fi", "lofi chill songs", "tamil lofi chill songs"),
+        Mood("sleep", "Sleep & calm", "calm sleep songs", "tamil calm sleep songs"),
+        Mood("bgm", "BGM & instrumental", "bgm instrumental", "tamil bgm instrumental"),
+    )
+    private val autoMoods = listOf("gym", "motivation", "philosophy", "love", "travel")
+    private var moodsSeeded = false
+
+    private fun moodCollection(m: Mood, language: String): MusicCollection {
+        val any = language.isBlank() || language.equals("Any", true)
+        val query = when {
+            any -> m.search
+            language.equals("Tamil", true) && m.tamil != null -> m.tamil
+            else -> "${language.lowercase()} ${m.search}"
+        }
+        val name = if (any) m.title else "${m.title} · $language"
+        return MusicCollection("mood_${m.key}", name, query, true)
+    }
+
+    fun hasMood(key: String) = collection("mood_$key") != null
+
+    /** Adds genre collections; returns the ids that were added. */
+    fun addMoods(keys: List<String>): List<String> {
+        val added = mutableListOf<String>()
+        synchronized(lock) {
+            keys.forEach { k ->
+                val m = moods.firstOrNull { it.key == k } ?: return@forEach
+                if (collections.none { it.id == "mood_$k" }) {
+                    val c = moodCollection(m, Prefs.musicLanguage)
+                    val at = collections.indexOfLast { it.smart } + 1
+                    collections.add(at, c)
+                    added += c.id
+                }
+            }
+        }
+        if (added.isNotEmpty()) changed()
+        return added
+    }
+
+    private val defaultIds = listOf("foryou", "new", "top", "2020s", "2010s", "2000s", "90s", "80s")
 
     /** The built-in auto-updating collections, in the chosen music language. */
     private fun defaultsFor(language: String): List<MusicCollection> {
@@ -54,6 +107,7 @@ object MusicStore {
         val l = if (any) "" else "$language "
         val q = l.lowercase()
         return listOf(
+            MusicCollection("foryou", "For you", FOR_YOU_QUERY, true),
             MusicCollection("new", if (any) "New releases" else "New ${l}songs", if (any) "new music this week" else "new ${q}songs", true, keepOffline = true),
             MusicCollection("top", if (any) "Top songs right now" else "Top ${l}songs", if (any) "top 100 songs" else "top ${q}songs", true),
             MusicCollection("2020s", "2020s ${l}hits", "2020s ${q}hits", true),
@@ -88,8 +142,14 @@ object MusicStore {
         synchronized(lock) {
             load()
         }
-        // Only on a language change, so a collection whose search you edited keeps your search.
-        if (appliedLanguage != Prefs.musicLanguage) applyLanguage(Prefs.musicLanguage)
+        // Only on a language change (or a new built-in collection), so a collection whose search
+        // you edited keeps your search.
+        val missing = defaultIds.any { id -> id !in removedDefaults && collection(id) == null }
+        if (appliedLanguage != Prefs.musicLanguage || missing) applyLanguage(Prefs.musicLanguage)
+        if (!moodsSeeded) {
+            moodsSeeded = true
+            if (addMoods(autoMoods).isEmpty()) save()
+        }
     }
 
     /**
@@ -107,6 +167,15 @@ object MusicStore {
                     collections.add(order.coerceAtMost(collections.size), wanted)
                     changed = true
                 } else if (collections[idx].query != wanted.query) {
+                    collections[idx] = wanted.copy(keepOffline = collections[idx].keepOffline)
+                    changed = true
+                }
+            }
+            moods.forEach { m ->
+                val idx = collections.indexOfFirst { it.id == "mood_${m.key}" }
+                if (idx < 0) return@forEach
+                val wanted = moodCollection(m, language)
+                if (collections[idx].query != wanted.query) {
                     collections[idx] = wanted.copy(keepOffline = collections[idx].keepOffline)
                     changed = true
                 }
@@ -231,6 +300,7 @@ object MusicStore {
             }
         }
         changed()
+        if (nowLiked) Taste.liked(track)
         return nowLiked
     }
 
@@ -318,6 +388,7 @@ object MusicStore {
         o.put("recent", JSONArray(recent))
         o.put("downloads", JSONObject().apply { downloads.forEach { (k, v) -> put(k, v) } })
         o.put("language", appliedLanguage ?: JSONObject.NULL)
+        o.put("moodsSeeded", moodsSeeded)
         o.put("removedDefaults", JSONArray(removedDefaults.toList()))
         o.put("drive", JSONObject().apply { drive.forEach { (k, v) -> put(k, v) } })
         return o
@@ -355,6 +426,7 @@ object MusicStore {
                     if (File(p).exists()) downloads[k] = p
                 }
             }
+            moodsSeeded = o.optBoolean("moodsSeeded")
             appliedLanguage = if (o.isNull("language")) null else o.optString("language")
             removedDefaults.addAll(o.optJSONArray("removedDefaults").strings())
             o.optJSONObject("drive")?.let { d -> d.keys().forEach { k -> drive[k] = d.optString(k) } }

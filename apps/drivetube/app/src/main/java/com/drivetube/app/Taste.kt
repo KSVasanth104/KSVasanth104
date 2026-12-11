@@ -1,0 +1,184 @@
+package com.drivetube.app
+
+import android.content.Context
+import android.util.Log
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * Learns what you like from what you do: songs you finish, skip, like and replay.
+ * Used to keep music fresh (no repeating the same songs) and to build the "For you" mix.
+ */
+object Taste {
+    private const val TAG = "Taste"
+    private const val DAY = 24 * 3600_000L
+
+    private class Stat(var plays: Int = 0, var skips: Int = 0, var last: Long = 0)
+
+    private val lock = Any()
+    private val songs = HashMap<String, Stat>()
+    private val artists = HashMap<String, Double>()
+    private lateinit var file: File
+    private val writer = Executors.newSingleThreadExecutor()
+
+    fun init(ctx: Context) {
+        file = File(ctx.filesDir, "taste.json")
+        synchronized(lock) { load() }
+    }
+
+    /** A song was listened to until the end (or nearly). */
+    fun finished(t: Track) = record(t, played = true, weight = 1.0)
+
+    /** The listener skipped a song after [playedMs]. */
+    fun skipped(t: Track, playedMs: Long) {
+        if (playedMs > 60_000) record(t, played = true, weight = 0.3) // gave it a real chance
+        else record(t, played = false, weight = -1.0)
+    }
+
+    fun liked(t: Track) = record(t, played = false, weight = 3.0)
+
+    private fun record(t: Track, played: Boolean, weight: Double) {
+        if (t.id.isBlank()) return
+        synchronized(lock) {
+            val s = songs.getOrPut(t.id) { Stat() }
+            if (played) s.plays++ else if (weight < 0) s.skips++
+            s.last = System.currentTimeMillis()
+            artistKey(t.artist)?.let { a -> artists[a] = (artists[a] ?: 0.0) + weight }
+        }
+        save()
+    }
+
+    fun lastPlayed(id: String): Long = synchronized(lock) { songs[id]?.last ?: 0 }
+
+    /** Skipped at least twice and more often than finished: don't auto-play it any more. */
+    fun disliked(id: String): Boolean = synchronized(lock) {
+        val s = songs[id] ?: return false
+        s.skips >= 2 && s.skips > s.plays
+    }
+
+    fun playedWithin(id: String, ms: Long): Boolean {
+        val l = lastPlayed(id)
+        return l > 0 && System.currentTimeMillis() - l < ms
+    }
+
+    /** How much listening the app has learned from. */
+    fun events(): Int = synchronized(lock) { songs.values.sumOf { it.plays + it.skips } }
+
+    fun topArtists(n: Int): List<String> = synchronized(lock) {
+        artists.entries.filter { it.value > 0 }.sortedByDescending { it.value }.take(n).map { it.key }
+    }
+
+    /** Songs you finished most recently and liked: seeds for finding similar music. */
+    fun seeds(n: Int): List<String> = synchronized(lock) {
+        val likedIds = MusicStore.tracksOf(MusicStore.LIKED).map { it.id }.toSet()
+        songs.entries.filter { it.value.plays > 0 && it.value.plays >= it.value.skips }
+            .sortedByDescending { it.value.last + (if (it.key in likedIds) 7 * DAY else 0) + it.value.plays * DAY }
+            .take(n).map { it.key }
+    }
+
+    /**
+     * Orders songs so the same ones don't keep repeating: never-played songs first, then the ones
+     * played longest ago, shuffled within each group. Songs you keep skipping go last.
+     */
+    fun freshOrder(tracks: List<Track>): List<Track> {
+        val now = System.currentTimeMillis()
+        return tracks.distinctBy { it.id }.shuffled().sortedBy { t ->
+            val last = lastPlayed(t.id)
+            when {
+                disliked(t.id) -> 9
+                last == 0L -> 0
+                now - last > 14 * DAY -> 1
+                now - last > 3 * DAY -> 2
+                now - last > DAY -> 3
+                else -> 4
+            }
+        }
+    }
+
+    private fun artistKey(a: String): String? {
+        val k = a.substringBefore(",").substringBefore(" & ").substringBefore(" ft").trim()
+        return k.takeIf { it.isNotBlank() && !it.equals("various artists", true) }
+    }
+
+    private fun save() {
+        val json = synchronized(lock) {
+            JSONObject()
+                .put("songs", JSONObject().apply {
+                    songs.forEach { (k, s) -> put(k, JSONObject().put("p", s.plays).put("s", s.skips).put("l", s.last)) }
+                })
+                .put("artists", JSONObject().apply { artists.forEach { (k, v) -> put(k, v) } })
+                .toString()
+        }
+        writer.execute {
+            try {
+                val tmp = File(file.parentFile, file.name + ".tmp")
+                tmp.writeText(json)
+                tmp.renameTo(file)
+            } catch (e: Exception) {
+                Log.w(TAG, "save failed", e)
+            }
+        }
+    }
+
+    private fun load() {
+        if (!file.exists()) return
+        try {
+            val o = JSONObject(file.readText())
+            o.optJSONObject("songs")?.let { s ->
+                s.keys().forEach { k ->
+                    val v = s.optJSONObject(k) ?: return@forEach
+                    songs[k] = Stat(v.optInt("p"), v.optInt("s"), v.optLong("l"))
+                }
+            }
+            o.optJSONObject("artists")?.let { a -> a.keys().forEach { k -> artists[k] = a.optDouble(k) } }
+        } catch (e: Exception) {
+            Log.w(TAG, "load failed", e)
+        }
+    }
+}
+
+/** Finds music: rotating collection sources, the "For you" mix and endless play. */
+object Recommender {
+    private const val DAY = 24 * 3600_000L
+
+    /** Changes every 12 hours, so each update pulls from a different source. */
+    fun round(): Int = (System.currentTimeMillis() / (12 * 3600_000L)).toInt()
+
+    /** Songs for an auto-updating collection: fresh ones first, skipped-out songs dropped. */
+    fun collection(query: String, old: List<String>): List<Track> {
+        val found = YouTubeMusic.collectionTracks(query, round())
+        if (found.isEmpty()) return found
+        val oldSet = old.toSet()
+        val fresh = found.filter { it.id !in oldSet }
+        val known = found.filter { it.id in oldSet }
+        // New finds on top, then songs not heard lately, then the rest.
+        return (fresh + Taste.freshOrder(known)).filterNot { Taste.disliked(it.id) }.distinctBy { it.id }.take(120)
+    }
+
+    /** The "For you" mix: similar to what you finish and like, minus what you heard this week. */
+    fun forYou(): List<Track> {
+        if (Taste.events() < 5) return emptyList()
+        val out = LinkedHashMap<String, Track>()
+        Taste.seeds(4).forEach { id ->
+            runCatching { YouTubeMusic.related(id) }.getOrDefault(emptyList()).take(15).forEach { out.putIfAbsent(it.id, it) }
+        }
+        val lang = Prefs.musicLanguage.takeUnless { it == "Any" }?.let { "$it " } ?: ""
+        Taste.topArtists(4).forEach { a ->
+            runCatching { YouTubeMusic.searchSongs("$a ${lang}songs") }.getOrDefault(emptyList()).take(10)
+                .forEach { out.putIfAbsent(it.id, it) }
+        }
+        return out.values
+            .filter { it.duration == 0L || it.duration in 90..900 } // songs, not long videos
+            .filterNot { Taste.disliked(it.id) || Taste.playedWithin(it.id, 7 * DAY) }
+            .shuffled()
+            .take(60)
+    }
+
+    /** More songs like [seed] for when the queue runs out. */
+    fun more(seed: String, exclude: Set<String>): List<Track> =
+        runCatching { YouTubeMusic.related(seed) }.getOrDefault(emptyList())
+            .filter { it.id !in exclude && (it.duration == 0L || it.duration in 90..900) }
+            .filterNot { Taste.disliked(it.id) || Taste.playedWithin(it.id, 3 * DAY) }
+            .take(10)
+}

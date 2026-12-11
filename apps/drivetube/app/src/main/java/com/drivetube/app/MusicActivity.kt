@@ -391,7 +391,23 @@ class MusicActivity : AppCompatActivity() {
         }
     }
 
+    /** Pick a genre / mood, or type any search. */
     private fun addCollection() {
+        val choices = MusicStore.moods.filter { !MusicStore.hasMood(it.key) }
+        val labels = choices.map { it.title } + "Something else (artist, film, playlist link)…"
+        AlertDialog.Builder(this)
+            .setTitle("Add music")
+            .setItems(labels.toTypedArray()) { _, i ->
+                if (i < choices.size) {
+                    MusicStore.addMoods(listOf(choices[i].key)).forEach { LibraryUpdater.refreshNow(this, it) }
+                } else {
+                    addCustomCollection()
+                }
+            }
+            .show()
+    }
+
+    private fun addCustomCollection() {
         TrackActions.askText(
             this, "New auto-updating collection",
             "e.g. 90s Tamil hits, or paste a playlist link", "",
@@ -448,7 +464,7 @@ class MusicActivity : AppCompatActivity() {
         val started = when (Prefs.autoplaySource) {
             Prefs.SOURCE_FAVORITE -> playPick() || resume()
             Prefs.SOURCE_DOWNLOADS -> MusicPlayer.shuffle(this, MusicStore.tracksOf(MusicStore.DOWNLOADS)) || resume()
-            Prefs.SOURCE_NEW -> MusicPlayer.playTracks(this, MusicStore.tracksOf("new")) || resume()
+            Prefs.SOURCE_NEW -> MusicPlayer.shuffle(this, MusicStore.tracksOf("new")) || resume()
             else -> resume()
         }
         if (!started) {
@@ -517,8 +533,8 @@ class MusicActivity : AppCompatActivity() {
                         setImageResource(R.drawable.ic_add)
                         scaleType = ImageView.ScaleType.CENTER
                     }
-                    v.findViewById<TextView>(R.id.coll_name).text = "Add a collection"
-                    v.findViewById<TextView>(R.id.coll_info).text = "Any artist, genre or decade"
+                    v.findViewById<TextView>(R.id.coll_name).text = "Add music"
+                    v.findViewById<TextView>(R.id.coll_info).text = "A mood, genre, artist or film"
                     v.findViewById<View>(R.id.coll_badge).visibility = View.GONE
                     v.findViewById<View>(R.id.coll_offline).visibility = View.GONE
                     v.setOnClickListener { addCollection() }
@@ -544,6 +560,7 @@ class MusicActivity : AppCompatActivity() {
             v.findViewById<TextView>(R.id.coll_name).text = c.name
             val offlineCount = if (Prefs.offlineMode) tracks.count { MusicCache.availableOffline(it.id) } else -1
             v.findViewById<TextView>(R.id.coll_info).text = when {
+                c.query == MusicStore.FOR_YOU_QUERY && tracks.isEmpty() -> "Learns from what you play"
                 c.updatedAt == 0L -> if (LibraryUpdater.running) "Loading…" else "Waiting for internet…"
                 offlineCount >= 0 -> "$offlineCount of ${tracks.size} offline"
                 else -> "${tracks.size} songs · " + DateUtils.getRelativeTimeSpanString(c.updatedAt)

@@ -8,6 +8,16 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
   *2020s/2010s/2000s/90s/80s Tamil hits*. New songs get a **NEW** badge and you get a notification.
   Add your own collection with any search (for example "A. R. Rahman", "Ilaiyaraaja 80s") or paste
   a YouTube playlist link. Changing the language reloads the built-in collections straight away.
+- **Genres and moods:** *Gym workout*, *Motivation*, *Philosophy* (thathuva padalgal), *Love* and
+  *Travel* are added automatically; **Add music** on Home adds more (Melodies, Dance & party, Sad,
+  Devotional, Chill & lo-fi, Sleep, BGM) or any artist, film or playlist link. They follow the music
+  language and update themselves like the other collections.
+- **Learns what you like:** songs you finish, skip and like are remembered (only on the phone).
+  **For you** is a mix of similar songs and your favourite artists that you haven't heard this week,
+  rebuilt every 12 hours.
+- **No repeating the same songs:** each update pulls from different playlists, new finds go on top,
+  shuffle plays songs you haven't heard lately first, and songs you skip twice stop being picked.
+  When the queue runs out, it keeps going with similar songs (Settings › Keep playing similar songs).
 - **YouTube** tab (also the video icon at the top): YouTube videos as **thumbnails**, starting with
   songs in your language. Search anything; tapping a video plays it **as audio only** in the music
   player, with related videos queued after it. No video is streamed.
@@ -96,6 +106,7 @@ of the Google Drive setup with the new SHA-1.
 | `MusicCache.kt` | Downloaded files → cache → stream; picks data-saver quality on mobile data |
 | `Downloads.kt` | Offline downloads (WorkManager, Wi-Fi only by default) |
 | `LibraryUpdater.kt` | Auto-updating collections and new-release notifications |
+| `Taste.kt` | Learns from plays/skips/likes; rotation, "For you" mix, endless similar songs |
 | `MusicStore.kt` | Library: collections (per language), liked, downloads, recently played |
 | `DriveSync.kt` | Copies downloads to Google Drive (drive.file, resumable upload) |
 | `MainActivity.kt`, `assets/inject.js`, `AdBlocker.kt`, `PlaybackService.kt` | Ad-blocking browser, background video, audio-only switch |

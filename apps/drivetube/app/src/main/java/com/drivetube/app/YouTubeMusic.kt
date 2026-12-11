@@ -220,24 +220,45 @@ object YouTubeMusic {
      * Fills an auto-updating collection: the best matching YouTube Music playlist for the query,
      * or a pasted playlist link, falling back to a song search.
      */
-    fun collectionTracks(query: String): List<Track> {
+    /**
+     * Songs for an auto-updating collection. [round] changes every update, so each time the songs
+     * come from a different mix of playlists instead of the same top one.
+     */
+    fun collectionTracks(query: String, round: Int = 0): List<Track> {
         val q = query.trim()
         if (q.startsWith("http") && q.contains("list=")) return playlistTracks(q)
         val lists = try {
-            search(q, "music_playlists").filterIsInstance<PlaylistInfoItem>()
+            search(q, "music_playlists").filterIsInstance<PlaylistInfoItem>().take(8)
         } catch (e: Exception) {
             Log.w(TAG, "playlist search failed for $q", e)
             emptyList()
         }
-        for (pl in lists.take(4)) {
-            try {
-                val t = playlistTracks(pl.url, 100)
-                if (t.size >= 10) return t
-            } catch (e: Exception) {
-                Log.w(TAG, "playlist ${pl.url} failed", e)
+        val picked = mutableListOf<List<Track>>()
+        if (lists.isNotEmpty()) {
+            val start = Math.floorMod(round, lists.size)
+            for (i in lists.indices) {
+                if (picked.size >= 2) break
+                val pl = lists[(start + i) % lists.size]
+                try {
+                    val t = playlistTracks(pl.url, 80)
+                    if (t.size >= 10) picked += t.shuffled()
+                } catch (e: Exception) {
+                    Log.w(TAG, "playlist ${pl.url} failed", e)
+                }
             }
         }
-        return searchSongs(q)
+        val songs = try {
+            searchSongs(q)
+        } catch (e: Exception) {
+            if (picked.isEmpty()) throw e
+            emptyList()
+        }
+        picked += songs
+        // Interleave the sources so the collection mixes them.
+        val out = LinkedHashMap<String, Track>()
+        val longest = picked.maxOf { it.size }
+        for (i in 0 until longest) picked.forEach { src -> src.getOrNull(i)?.let { out.putIfAbsent(it.id, it) } }
+        return out.values.toList()
     }
 
     private fun normalizePlaylistUrl(url: String): String {

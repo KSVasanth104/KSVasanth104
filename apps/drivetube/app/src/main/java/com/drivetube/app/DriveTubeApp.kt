@@ -10,6 +10,7 @@ class DriveTubeApp : Application() {
         Prefs.init(this)
         Net.init()
         MusicStore.init(this)
+        Taste.init(this)
         MusicCache.init(this)
         YouTubeMusic.init()
         AdBlocker.load(this)

@@ -55,6 +55,13 @@
             app:key="music_language"
             app:title="Music language"
             app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="endless_play"
+            app:summary="When the songs run out, keep going with similar songs you haven't heard lately"
+            app:title="Keep playing similar songs" />
     </PreferenceCategory>
 
     <PreferenceCategory

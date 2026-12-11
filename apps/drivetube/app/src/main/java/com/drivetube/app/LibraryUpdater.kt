@@ -71,7 +71,8 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
                 val query = c.query ?: continue
                 if (!c.smart || (only != null && c.id != only)) continue
                 try {
-                    val tracks = YouTubeMusic.collectionTracks(query)
+                    val tracks = if (query == MusicStore.FOR_YOU_QUERY) Recommender.forYou()
+                    else Recommender.collection(query, c.trackIds)
                     if (tracks.isEmpty()) continue
                     val fresh = MusicStore.updateCollection(c.id, tracks)
                     if (fresh.isNotEmpty()) report += c.name to fresh.size

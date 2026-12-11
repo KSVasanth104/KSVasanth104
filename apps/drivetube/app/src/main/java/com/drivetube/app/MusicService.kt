@@ -4,6 +4,8 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import java.util.concurrent.Executors
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -24,6 +26,14 @@ class MusicService : MediaSessionService() {
 
     private var session: MediaSession? = null
     private var errorsInRow = 0
+
+    // What the listener does with each song, to learn their taste.
+    private var current: Track? = null
+    private var playedMs = 0L
+    private var playingSince = 0L
+    private val bg = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private var extending = false
 
     override fun onCreate() {
         super.onCreate()
@@ -50,6 +60,12 @@ class MusicService : MediaSessionService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
+                    playingSince = SystemClock.elapsedRealtime()
+                } else if (playingSince > 0) {
+                    playedMs += SystemClock.elapsedRealtime() - playingSince
+                    playingSince = 0
+                }
+                if (isPlaying) {
                     scheduleAutoSave(player)
                     errorsInRow = 0
                     Prefs.lastSource = "music"
@@ -59,8 +75,10 @@ class MusicService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                learn(player, reason)
                 mediaItem?.let { MusicStore.addRecent(TrackItems.toTrack(it).let { t -> MusicStore.track(t.id) ?: t }) }
                 scheduleAutoSave(player)
+                keepGoing(player)
                 saveQueue(player)
             }
         })
@@ -81,6 +99,42 @@ class MusicService : MediaSessionService() {
                     Futures.immediateFuture(mediaItems.map { TrackItems.rebuild(it) }.toMutableList())
             })
             .build()
+    }
+
+    /** Records whether the previous song was finished or skipped. */
+    private fun learn(player: Player, reason: Int) {
+        val prev = current
+        val played = playedMs + if (playingSince > 0) SystemClock.elapsedRealtime() - playingSince else 0
+        if (prev != null && prev.id.length == 11) {
+            when (reason) {
+                Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+                Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> Taste.finished(prev)
+                Player.MEDIA_ITEM_TRANSITION_REASON_SEEK -> if (played > 2_000) Taste.skipped(prev, played)
+            }
+        }
+        current = player.currentMediaItem?.let { TrackItems.toTrack(it).let { t -> MusicStore.track(t.id) ?: t } }
+        playedMs = 0
+        playingSince = if (player.isPlaying) SystemClock.elapsedRealtime() else 0
+    }
+
+    /** Near the end of the queue, adds similar songs you haven't heard lately (like a radio). */
+    private fun keepGoing(player: Player) {
+        if (!Prefs.endlessPlay || extending || player.repeatMode != Player.REPEAT_MODE_OFF) return
+        val nearEnd = if (player.shuffleModeEnabled) !player.hasNextMediaItem()
+        else player.mediaItemCount - player.currentMediaItemIndex <= 2
+        if (!nearEnd || Prefs.offlineMode || !Net.isOnline(this)) return
+        val seed = current?.id?.takeIf { it.length == 11 } ?: return
+        val inQueue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toSet()
+        extending = true
+        bg.execute {
+            val more = Recommender.more(seed, inQueue)
+            main.post {
+                extending = false
+                if (more.isEmpty() || session == null) return@post
+                MusicStore.putTracks(more)
+                player.addMediaItems(more.map { TrackItems.build(it) })
+            }
+        }
     }
 
     private val autoSave = Handler(Looper.getMainLooper())
@@ -117,6 +171,7 @@ class MusicService : MediaSessionService() {
 
     override fun onDestroy() {
         autoSave.removeCallbacksAndMessages(null)
+        main.removeCallbacksAndMessages(null)
         session?.run {
             player.release()
             release()

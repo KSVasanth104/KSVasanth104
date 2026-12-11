@@ -96,7 +96,8 @@ object MusicPlayer {
         return true
     }
 
-    fun shuffle(ctx: Context, tracks: List<Track>) = playTracks(ctx, tracks, startIndex = -1, shuffle = true)
+    /** Shuffles so the same songs don't keep repeating: songs you haven't heard lately come first. */
+    fun shuffle(ctx: Context, tracks: List<Track>) = playTracks(ctx, Taste.freshOrder(tracks), startIndex = 0)
 
     fun playNext(ctx: Context, t: Track) = whenReady(ctx) { c ->
         MusicStore.putTracks(listOf(t))
