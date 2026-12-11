@@ -12,11 +12,15 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.ContentMetadata
+import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 /**
  * Audio data path:
@@ -47,26 +51,62 @@ object MusicCache {
 
     fun availableOffline(id: String): Boolean = MusicStore.downloadPath(id) != null || isCached(id)
 
-    fun dataSourceFactory(): DataSource.Factory {
+    private val local: DataSource.Factory by lazy {
         val http = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000)
-        val local = DefaultDataSource.Factory(app, http)
-        val resolving = ResolvingDataSource.Factory(local) { spec -> resolve(spec) }
-        val remote = CacheDataSource.Factory()
-            .setCache(cache)
-            .setUpstreamDataSourceFactory(resolving)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        return DataSource.Factory { RoutingDataSource(local.createDataSource(), remote.createDataSource()) }
+        DefaultDataSource.Factory(app, http)
     }
+
+    private val remote: CacheDataSource.Factory by lazy {
+        CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(ResolvingDataSource.Factory(local) { spec -> resolve(spec) })
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    }
+
+    fun dataSourceFactory(): DataSource.Factory =
+        DataSource.Factory { RoutingDataSource(local.createDataSource(), remote.createDataSource()) }
+
+    private const val QUALITY_KEY = "dt-quality"
 
     private fun resolve(spec: DataSpec): DataSpec {
         if (spec.uri.scheme != "yt") return spec
         val id = spec.uri.lastPathSegment ?: throw IOException("Bad track URI ${spec.uri}")
         if (Prefs.offlineMode) throw IOException("Offline mode: $id is not downloaded")
-        val src = YouTubeMusic.audio(id, Quality.forStreaming(app))
+        // A partly cached song must continue in the same quality, or the pieces won't fit together.
+        val started = runCatching { cache.getContentMetadata(id).get(QUALITY_KEY, null as String?) }.getOrNull()
+            ?.let { q -> runCatching { Quality.valueOf(q) }.getOrNull() }
+        val quality = started ?: Quality.forStreaming(app)
+        if (started == null) {
+            runCatching { cache.applyContentMetadataMutations(id, ContentMetadataMutations().set(QUALITY_KEY, quality.name)) }
+        }
+        val src = YouTubeMusic.audio(id, quality)
         return spec.buildUpon().setUri(Uri.parse(src.url)).setHttpRequestHeaders(src.headers).build()
+    }
+
+    private val prefetcher = Executors.newSingleThreadExecutor()
+    private val prefetching: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Fetches upcoming songs completely into the cache while the connection is good, so they play
+     * without signal later (tunnels, villages, basements).
+     */
+    fun prefetch(ids: List<String>) {
+        ids.filter { !availableOffline(it) && prefetching.add(it) }.forEach { id ->
+            prefetcher.execute {
+                try {
+                    if (!Prefs.offlineMode && Net.isOnline(app) && !Net.isWeak(app)) {
+                        val spec = DataSpec.Builder().setUri(Uri.parse("yt://track/$id")).setKey(id).build()
+                        CacheWriter(remote.createDataSource(), spec, null, null).cache()
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    prefetching.remove(id)
+                }
+            }
+        }
     }
 
     /** Local files go straight to disk; YouTube tracks go through the cache. */

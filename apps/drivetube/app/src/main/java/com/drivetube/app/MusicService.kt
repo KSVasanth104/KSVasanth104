@@ -2,6 +2,8 @@ package com.drivetube.app
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -11,7 +13,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -35,10 +39,29 @@ class MusicService : MediaSessionService() {
     private val main = Handler(Looper.getMainLooper())
     private var extending = false
 
+    // Weak signal handling.
+    private var retries = 0
+    private var waitingForSignal = false
+    private var netCallback: ConnectivityManager.NetworkCallback? = null
+
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(MusicCache.dataSourceFactory()))
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(MusicCache.dataSourceFactory())
+                    // Keep retrying through short signal drops instead of giving up.
+                    .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+            )
+            // Audio is small, so buffer far ahead: up to 10 minutes (~4 MB in data-saver quality).
+            // When the signal drops, music keeps playing from the buffer, and the next song is
+            // fetched before the current one ends.
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(120_000, 600_000, 1_500, 3_000)
+                    .setTargetBufferBytes(64 * 1024 * 1024)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build()
+            )
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
@@ -49,8 +72,28 @@ class MusicService : MediaSessionService() {
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                // Not downloaded while offline, or the song is unavailable: skip to the next one.
-                player.currentMediaItem?.mediaId?.let { YouTubeMusic.forget(it) }
+                val id = player.currentMediaItem?.mediaId
+                id?.let { YouTubeMusic.forget(it) }
+                if (error.errorCode in 2000..2999 && id != null && !MusicCache.availableOffline(id)) {
+                    // Signal trouble. Try again a few times while there is some connection...
+                    if (Net.isOnline(this@MusicService) && !Prefs.offlineMode && retries < 3) {
+                        retries++
+                        main.postDelayed({ player.prepare(); player.play() }, 2_000L * retries)
+                        return
+                    }
+                    // ...otherwise play songs that are on the phone until the signal is back.
+                    val next = nextOnPhone(player)
+                    if (next != null) {
+                        retries = 0
+                        player.seekTo(next, 0)
+                        player.prepare()
+                        player.play()
+                    } else {
+                        waitingForSignal = true // resumes by itself when the connection returns
+                    }
+                    return
+                }
+                // The song itself is unavailable: skip to the next one.
                 if (player.hasNextMediaItem() && errorsInRow++ < 8) {
                     player.seekToNextMediaItem()
                     player.prepare()
@@ -60,6 +103,8 @@ class MusicService : MediaSessionService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
+                    retries = 0
+                    waitingForSignal = false
                     playingSince = SystemClock.elapsedRealtime()
                 } else if (playingSince > 0) {
                     playedMs += SystemClock.elapsedRealtime() - playingSince
@@ -79,9 +124,26 @@ class MusicService : MediaSessionService() {
                 mediaItem?.let { MusicStore.addRecent(TrackItems.toTrack(it).let { t -> MusicStore.track(t.id) ?: t }) }
                 scheduleAutoSave(player)
                 keepGoing(player)
+                prefetchAhead(player)
                 saveQueue(player)
             }
         })
+
+        // When the signal comes back, continue where the music stopped.
+        val cm = getSystemService(ConnectivityManager::class.java)
+        netCallback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                main.postDelayed({
+                    if (waitingForSignal && session != null) {
+                        waitingForSignal = false
+                        retries = 0
+                        player.prepare()
+                        player.play()
+                    }
+                    prefetchAhead(player)
+                }, 1_500)
+            }
+        }.also { cb -> runCatching { cm?.registerDefaultNetworkCallback(cb) } }
 
         val open = PendingIntent.getActivity(
             this, 0,
@@ -137,6 +199,29 @@ class MusicService : MediaSessionService() {
         }
     }
 
+    /** The next song in the queue that is downloaded or fully cached. */
+    private fun nextOnPhone(player: Player): Int? {
+        val n = player.mediaItemCount
+        if (n == 0) return null
+        val from = player.currentMediaItemIndex
+        for (step in 1 until n) {
+            val i = (from + step) % n
+            if (MusicCache.availableOffline(player.getMediaItemAt(i).mediaId)) return i
+        }
+        return null
+    }
+
+    /** On Wi-Fi or a good connection, fetch the next few songs completely, for dead zones later. */
+    private fun prefetchAhead(player: Player) {
+        if (Prefs.offlineMode || !Net.isOnline(this) || Net.isWeak(this)) return
+        val ahead = if (Net.isMetered(this)) 1 else 5
+        val from = player.currentMediaItemIndex
+        val ids = (from until minOf(from + 1 + ahead, player.mediaItemCount))
+            .map { player.getMediaItemAt(it).mediaId }
+            .filter { it.length == 11 }
+        MusicCache.prefetch(ids)
+    }
+
     private val autoSave = Handler(Looper.getMainLooper())
 
     /** A song that keeps playing for 30 seconds is saved to the phone (and to Google Drive). */
@@ -172,6 +257,7 @@ class MusicService : MediaSessionService() {
     override fun onDestroy() {
         autoSave.removeCallbacksAndMessages(null)
         main.removeCallbacksAndMessages(null)
+        netCallback?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
         session?.run {
             player.release()
             release()

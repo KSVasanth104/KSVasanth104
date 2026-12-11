@@ -373,7 +373,7 @@ class MusicActivity : AppCompatActivity() {
             val thumb = v.findViewById<ImageView>(R.id.video_thumb)
             val w = resources.displayMetrics.widthPixels
             thumb.layoutParams = thumb.layoutParams.apply { height = w * 9 / 16 }
-            thumb.load(t.bigThumbnail) {
+            thumb.load(if (Net.isMetered(this@MusicActivity) || Net.isWeak(this@MusicActivity)) t.thumbnail else t.bigThumbnail) {
                 placeholder(R.color.surface_high)
                 error(R.color.surface_high)
             }

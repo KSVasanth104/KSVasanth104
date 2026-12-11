@@ -64,7 +64,7 @@ object PlayerBridge {
 class JsInterface {
     /** Preferred YouTube video quality (data saving): auto | large | medium | small | tiny. */
     @JavascriptInterface
-    fun videoQuality(): String = Prefs.videoQuality
+    fun videoQuality(): String = if (Net.isWeak()) "tiny" else Prefs.videoQuality
 
     @JavascriptInterface
     fun onState(json: String) {

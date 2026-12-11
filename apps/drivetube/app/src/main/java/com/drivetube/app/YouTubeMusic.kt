@@ -31,12 +31,12 @@ enum class Quality {
     SAVER, NORMAL, HIGH;
 
     companion object {
-        /** Streaming: in "auto" mode use the data-saver stream on mobile data. */
+        /** Streaming: in "auto" mode use the data-saver stream on mobile data or a weak signal. */
         fun forStreaming(ctx: Context): Quality = when (Prefs.audioQuality) {
             "saver" -> SAVER
-            "normal" -> NORMAL
-            "high" -> HIGH
-            else -> if (Net.isMetered(ctx)) SAVER else NORMAL
+            "normal" -> if (Net.isWeak(ctx)) SAVER else NORMAL
+            "high" -> if (Net.isWeak(ctx)) SAVER else HIGH
+            else -> if (Net.isMetered(ctx) || Net.isWeak(ctx)) SAVER else NORMAL
         }
 
         /** Downloads normally happen on Wi-Fi, so "auto" means normal quality. */

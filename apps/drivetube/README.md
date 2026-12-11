@@ -34,6 +34,17 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
   Videos play at **360p** by default. Both can be changed in Settings.
 - Cover images use the small thumbnails.
 
+## Weak signal
+- The player buffers up to **10 minutes** ahead (only ~4 MB in data-saver quality), so music keeps
+  playing through tunnels and dead spots, and the next song is fetched before the current one ends.
+- On Wi-Fi or a good connection, the next 5 songs (1 on mobile data) are fetched completely into the
+  cache, ready for places without signal.
+- When the measured speed is low, it switches to the data-saver stream automatically, even on Wi-Fi.
+- Signal drops: it retries the song a few times; with no connection it jumps to the next song that's
+  on the phone, and continues the streamed song by itself when the signal returns.
+- Browser videos drop to 144p while the signal is weak and go back up when it recovers; YouTube tab
+  thumbnails are smaller on mobile data.
+
 ## Offline
 - Download any song (⋮ › Download), or a whole collection (**Keep offline**). Downloads wait for
   Wi-Fi by default. **New releases** is kept offline automatically.

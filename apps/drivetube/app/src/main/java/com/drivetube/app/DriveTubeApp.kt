@@ -8,7 +8,7 @@ class DriveTubeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
-        Net.init()
+        Net.init(this)
         MusicStore.init(this)
         Taste.init(this)
         MusicCache.init(this)

@@ -203,7 +203,15 @@
   try { wantQuality = window.DriveTubeAndroid ? window.DriveTubeAndroid.videoQuality() : null; } catch (e) {}
   var qualityUrl = null;
   var qualityTries = 0;
+  var qualityChecks = 0;
   function applyQuality() {
+    // Re-check every 10 s: drops to 144p when the signal gets weak, back up when it recovers.
+    if (++qualityChecks % 20 === 0) {
+      try {
+        var q = window.DriveTubeAndroid ? window.DriveTubeAndroid.videoQuality() : wantQuality;
+        if (q !== wantQuality) { wantQuality = q; qualityTries = 0; }
+      } catch (e) {}
+    }
     if (!isYT || !isTop || !wantQuality || wantQuality === 'auto') return;
     if (qualityUrl !== location.href) { qualityUrl = location.href; qualityTries = 0; }
     if (qualityTries > 20 || adShowing()) return;
