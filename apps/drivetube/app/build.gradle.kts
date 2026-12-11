@@ -20,8 +20,10 @@ android {
         applicationId = "com.drivetube.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "3.0"
+        // Cloud builds number themselves, so the app can tell when a newer one is on the download link.
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100)
+        versionCode = build ?: 3
+        versionName = if (build != null) "3.1 (build $build)" else "3.1 (local)"
     }
 
     // One fixed key, so new builds install over old ones and Google Drive sign-in

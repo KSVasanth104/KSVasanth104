@@ -81,6 +81,14 @@ object Prefs {
     /** When the queue runs out, keep playing similar songs. */
     val endlessPlay: Boolean get() = sp.getBoolean(KEY_ENDLESS, true)
 
+    var lastUpdateCheck: Long
+        get() = sp.getLong("last_update_check", 0)
+        set(v) = sp.edit().putLong("last_update_check", v).apply()
+
+    var updateNotified: Long
+        get() = sp.getLong("update_notified", 0)
+        set(v) = sp.edit().putLong("update_notified", v).apply()
+
     var driveSync: Boolean
         get() = sp.getBoolean(KEY_DRIVE_SYNC, false)
         set(v) = sp.edit().putBoolean(KEY_DRIVE_SYNC, v).apply()

@@ -71,13 +71,16 @@ jobs:
           path: apps/drivetube/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+      # Only builds of the main (default) branch go to the download link, so every published APK
+      # is signed with the same key and installs over the previous one.
       - name: Publish APK to a fixed download link
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk DriveTube.apk
           TAG=drivetube-latest
-          NOTES="Latest DriveTube build ($(date -u +'%Y-%m-%d %H:%M UTC'), commit ${GITHUB_SHA::7}, NewPipe Extractor ${NPE_VERSION}). Download DriveTube.apk on your Android phone and open it to install. Signing key SHA-1 (for the Google Drive setup): ${KEY_SHA1}"
+          NOTES="Latest DriveTube build ($(date -u +'%Y-%m-%d %H:%M UTC'), commit ${GITHUB_SHA::7}, NewPipe Extractor ${NPE_VERSION}, versionCode $((100 + GITHUB_RUN_NUMBER))). Download DriveTube.apk on your Android phone and open it to install. Signing key SHA-1 (for the Google Drive setup): ${KEY_SHA1}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes "$NOTES"
           else

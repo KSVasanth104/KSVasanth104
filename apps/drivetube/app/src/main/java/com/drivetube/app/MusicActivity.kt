@@ -170,6 +170,7 @@ class MusicActivity : AppCompatActivity() {
         }
         LibraryUpdater.fillEmpty(this)
         DriveSync.sync(this)
+        AppUpdate.checkInBackground(this)
         handleIntent(intent)
     }
 

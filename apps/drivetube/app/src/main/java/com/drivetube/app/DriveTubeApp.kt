@@ -37,5 +37,10 @@ class DriveTubeApp : Application() {
                 description = "New releases added to your library"
             }
         )
+        nm.createNotificationChannel(
+            NotificationChannel(AppUpdate.CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "When a newer DriveTube is ready to install"
+            }
+        )
     }
 }

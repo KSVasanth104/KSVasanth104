@@ -86,6 +86,7 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
             MusicStore.notifyChanged()
         }
         if (report.isNotEmpty() && Prefs.notifyNew && only == null) notifyNew(report)
+        if (only == null) AppUpdate.checkInBackground(applicationContext)
         return Result.success()
     }
 

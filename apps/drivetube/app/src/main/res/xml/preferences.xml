@@ -195,4 +195,14 @@
             app:title="Home page"
             app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="About">
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="app_update"
+            app:title="Check for app updates" />
+    </PreferenceCategory>
 </PreferenceScreen>

@@ -161,6 +161,32 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            findPreference<Preference>("app_update")?.setOnPreferenceClickListener { pref ->
+                val ctx = requireContext().applicationContext
+                pref.summary = "Checking…"
+                Thread {
+                    val latest = AppUpdate.latestBuild()
+                    if (latest != null) Prefs.lastUpdateCheck = System.currentTimeMillis()
+                    activity?.runOnUiThread {
+                        val act = activity ?: return@runOnUiThread
+                        when {
+                            latest == null -> pref.summary = "Couldn't check (no internet?). Tap to try again."
+                            latest > AppUpdate.installedBuild(ctx) -> {
+                                pref.summary = "Update available (build $latest)"
+                                AlertDialog.Builder(act)
+                                    .setTitle("Update available")
+                                    .setMessage("Download the new DriveTube, open it and tap Install. Your music, downloads and settings stay.")
+                                    .setPositiveButton("Download") { _, _ -> AppUpdate.download(act) }
+                                    .setNegativeButton("Later", null)
+                                    .show()
+                            }
+                            else -> pref.summary = "You have the newest version (${AppUpdate.installedName(ctx)})"
+                        }
+                    }
+                }.start()
+                true
+            }
+
             findPreference<Preference>("perm_overlay")?.setOnPreferenceClickListener {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$pkg")))
                 true
@@ -231,6 +257,8 @@ class SettingsActivity : AppCompatActivity() {
                 "${MusicStore.downloadCount()} songs · " +
                     android.text.format.Formatter.formatShortFileSize(ctx, MusicStore.downloadedBytes()) + " · tap to manage"
             findPreference<androidx.preference.SwitchPreferenceCompat>(Prefs.KEY_OFFLINE)?.isChecked = Prefs.offlineMode
+            findPreference<Preference>("app_update")?.summary =
+                "Version ${AppUpdate.installedName(ctx)}. Checks automatically twice a day; tap to check now."
             findPreference<Preference>("drive_upload_all")?.summary =
                 "${MusicStore.driveCount()} songs in Google Drive · ${MusicStore.downloadCount()} on this phone"
             findPreference<Preference>("update_filters")?.summary =
