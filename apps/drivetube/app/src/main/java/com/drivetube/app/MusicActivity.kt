@@ -89,7 +89,10 @@ class MusicActivity : AppCompatActivity() {
 
         val grid = GridLayoutManager(this, 2)
         grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-            override fun getSpanSize(position: Int) = if (homeAdapter.rows[position] is HomeRow.Header) 2 else 1
+            override fun getSpanSize(position: Int) = when (homeAdapter.rows[position]) {
+                is HomeRow.Header, HomeRow.ShuffleAll -> 2
+                else -> 1
+            }
         }
         home.layoutManager = grid
         home.adapter = homeAdapter
@@ -216,6 +219,7 @@ class MusicActivity : AppCompatActivity() {
                 else -> "Automatic updates are off (Settings)."
             }
         )
+        rows += HomeRow.ShuffleAll
         MusicStore.collections().filter { it.smart }.forEach { rows += HomeRow.Coll(it) }
         rows += HomeRow.Add
         homeAdapter.rows = rows
@@ -467,6 +471,7 @@ class MusicActivity : AppCompatActivity() {
             Prefs.SOURCE_DOWNLOADS -> MusicPlayer.shuffle(this, MusicStore.tracksOf(MusicStore.DOWNLOADS)) || resume()
             Prefs.SOURCE_NEW -> MusicPlayer.shuffle(this, MusicStore.tracksOf("new")) || resume()
             Prefs.SOURCE_TRENDING -> MusicPlayer.shuffle(this, MusicStore.tracksOf("trending")) || resume()
+            Prefs.SOURCE_EVERYTHING -> MusicPlayer.shuffleEverything(this) || resume()
             else -> resume()
         }
         if (!started) {
@@ -508,6 +513,7 @@ class MusicActivity : AppCompatActivity() {
         data class Header(val text: String) : HomeRow()
         data class Coll(val c: MusicCollection) : HomeRow()
         object Add : HomeRow()
+        object ShuffleAll : HomeRow()
     }
 
     private inner class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -516,10 +522,12 @@ class MusicActivity : AppCompatActivity() {
         override fun getItemCount() = rows.size
         override fun getItemViewType(position: Int) = when (rows[position]) {
             is HomeRow.Header -> 0
+            HomeRow.ShuffleAll -> 2
             else -> 1
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            if (viewType == 2) return object : RecyclerView.ViewHolder(shuffleButton(parent)) {}
             val v = if (viewType == 0) headerView(parent) else
                 LayoutInflater.from(parent.context).inflate(R.layout.item_collection, parent, false)
             return object : RecyclerView.ViewHolder(v) {}
@@ -529,6 +537,7 @@ class MusicActivity : AppCompatActivity() {
             val v = holder.itemView
             when (val row = rows[position]) {
                 is HomeRow.Header -> (v as TextView).text = row.text
+                HomeRow.ShuffleAll -> Unit
                 is HomeRow.Coll -> bindCollection(v, row.c)
                 HomeRow.Add -> {
                     v.findViewById<ImageView>(R.id.coll_cover).apply {
@@ -577,6 +586,23 @@ class MusicActivity : AppCompatActivity() {
                 true
             }
         }
+
+        private fun shuffleButton(parent: ViewGroup) =
+            com.google.android.material.button.MaterialButton(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(-1, dp(56)).apply { setMargins(dp(8), 0, dp(8), dp(8)) }
+                text = "Shuffle everything"
+                isAllCaps = false
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                setIconResource(R.drawable.ic_shuffle)
+                iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+                setOnClickListener {
+                    if (MusicPlayer.shuffleEverything(this@MusicActivity)) {
+                        startActivity(Intent(this@MusicActivity, NowPlayingActivity::class.java))
+                    } else {
+                        Toast.makeText(this@MusicActivity, "Nothing to play yet. Your collections are still loading.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
 
         private fun headerView(parent: ViewGroup) = TextView(parent.context).apply {
             layoutParams = RecyclerView.LayoutParams(-1, -2)

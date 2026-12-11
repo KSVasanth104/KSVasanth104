@@ -30,6 +30,7 @@
         <item>My downloads, shuffled (works without signal)</item>
         <item>New releases</item>
         <item>Trending songs</item>
+        <item>Shuffle everything (all genres)</item>
     </string-array>
     <string-array name="source_values">
         <item>resume</item>
@@ -37,6 +38,7 @@
         <item>downloads</item>
         <item>new</item>
         <item>trending</item>
+        <item>everything</item>
     </string-array>
     <string-array name="audio_quality_entries">
         <item>Auto: data saver on mobile data, normal on Wi-Fi</item>

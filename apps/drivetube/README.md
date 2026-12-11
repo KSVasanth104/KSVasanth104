@@ -21,6 +21,8 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 - **YouTube** tab (also the video icon at the top): YouTube videos as **thumbnails**, starting with
   songs in your language. Search anything; tapping a video plays it **as audio only** in the music
   player, with related videos queued after it. No video is streamed.
+- **Shuffle everything** (top of Home): one mix across all categories (every genre, For you, New,
+  Trending, decades, liked), taking turns so you hear a bit of everything. Also a car autoplay choice.
 - **Search** YouTube Music songs, **Like** songs, make **playlists**, see **Recently played**.
 - Lock-screen and notification controls, car display, steering-wheel buttons; pauses when
   Bluetooth/headphones disconnect.
@@ -36,8 +38,8 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 
 ## Overnight
 While the phone charges on Wi-Fi and isn't in use (in practice, at night), DriveTube:
-refreshes every collection, downloads tomorrow's music (liked songs, For you, New, Trending and
-your genres, within the space you allow: 2 GB by default), backs up to Google Drive, removes songs
+refreshes every collection, downloads tomorrow's music from every category, taking turns (all genres, For you,
+New, Trending, decades, liked), within the space you allow: 2 GB by default), backs up to Google Drive, removes songs
 it saved by itself that you haven't played for 30 days (they stay in Drive), and checks for an app
 update. Settings › Overnight; *Run it now* does it immediately on Wi-Fi.
 

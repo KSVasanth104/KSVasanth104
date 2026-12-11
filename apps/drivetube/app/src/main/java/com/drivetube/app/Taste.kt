@@ -184,6 +184,35 @@ object Recommender {
             .take(60)
     }
 
+    /**
+     * Songs from every category taking turns (For you, New, Trending, each genre, decades, liked),
+     * each category in "fresh" order, so a shuffle covers everything instead of one kind of song.
+     * [accept] filters songs (e.g. only ones not downloaded yet).
+     */
+    fun mixAll(max: Int, perCategory: Int = 60, accept: (Track) -> Boolean = { true }): List<Track> {
+        val sources = mutableListOf<List<Track>>()
+        sources += Taste.freshOrder(MusicStore.tracksOf(MusicStore.LIKED))
+        MusicStore.collections().filter { it.smart }.forEach { c -> sources += Taste.freshOrder(MusicStore.tracksOf(c.id)) }
+        sources += Taste.freshOrder(MusicStore.tracksOf(MusicStore.DOWNLOADS))
+        val queues = sources.map { src ->
+            src.filterNot { Taste.disliked(it.id) }.filter(accept).take(perCategory).toMutableList()
+        }.filter { it.isNotEmpty() }.shuffled().toMutableList()
+        val out = LinkedHashMap<String, Track>()
+        while (out.size < max && queues.isNotEmpty()) {
+            val iter = queues.iterator()
+            while (iter.hasNext() && out.size < max) {
+                val q = iter.next()
+                var added = false
+                while (q.isNotEmpty() && !added) {
+                    val t = q.removeAt(0)
+                    if (out.putIfAbsent(t.id, t) == null) added = true
+                }
+                if (q.isEmpty()) iter.remove()
+            }
+        }
+        return out.values.toList()
+    }
+
     /** More songs like [seed] for when the queue runs out. */
     fun more(seed: String, exclude: Set<String>): List<Track> =
         runCatching { YouTubeMusic.related(seed) }.getOrDefault(emptyList())

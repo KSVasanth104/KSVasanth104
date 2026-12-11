@@ -57,23 +57,17 @@ object NightPrep {
         val report = LibraryUpdater.updateCollections(ctx, null, stopped)
         if (report.isNotEmpty() && Prefs.notifyNew) LibraryUpdater.notifyNew(ctx, report)
 
-        // 2. What to have on the phone tomorrow, most wanted first.
-        val picks = LinkedHashMap<String, Track>()
-        fun add(list: List<Track>, n: Int) = list.filterNot { Taste.disliked(it.id) }.take(n).forEach { picks.putIfAbsent(it.id, it) }
-        add(MusicStore.tracksOf(MusicStore.LIKED), 500)
-        add(MusicStore.tracksOf("foryou"), 30)
-        add(MusicStore.tracksOf("new"), 25)
-        add(MusicStore.tracksOf("trending"), 25)
-        MusicStore.collections().filter { it.smart && it.id.startsWith("mood_") }.forEach { add(MusicStore.tracksOf(it.id), 12) }
-        MusicStore.collections().filter { it.smart && !it.id.startsWith("mood_") }.forEach { add(MusicStore.tracksOf(it.id), 8) }
+        // 2. What to have on the phone tomorrow: every category (each genre, For you, New,
+        //    Trending, decades, liked) taking turns, so all of them get their share of the space.
+        val keepSet = Recommender.mixAll(max = 3000, perCategory = 200).map { it.id }.toSet()
 
         // 3. Make room: auto-saved songs you haven't played for a month (they stay in Drive).
-        val freed = if (Prefs.autoCleanup) cleanUp(ctx, picks.keys) else 0L
+        val freed = if (Prefs.autoCleanup) cleanUp(ctx, keepSet) else 0L
 
         // 4. Download as many as fit in the space you allowed.
         val limit = Prefs.nightLimitMb * 1024L * 1024
         val room = ((limit - MusicStore.downloadedBytes()) / SONG_BYTES).toInt().coerceAtLeast(0)
-        val todo = picks.values.filter { MusicStore.downloadPath(it.id) == null }.take(room)
+        val todo = Recommender.mixAll(max = room, perCategory = 200) { MusicStore.downloadPath(it.id) == null }
         Downloads.enqueueAll(ctx, todo, auto = true)
 
         // 5. Back up to Google Drive and look for an app update.
