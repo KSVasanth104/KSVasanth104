@@ -67,10 +67,17 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
         }
         Downloads.started(id)
         return try {
-            val src = YouTubeMusic.audio(id, Quality.forDownload(), preferM4a = true)
             val tmp = File(MusicStore.dir, "$id.part")
-            val out = File(MusicStore.dir, "$id.${src.suffix}")
-            fetch(src, tmp)
+            // Already in Google Drive: take it from there instead of YouTube.
+            val fromDrive = MusicStore.isOnDrive(id) && Prefs.driveSync &&
+                runCatching { DriveSync.download(applicationContext, id, tmp) }.isSuccess
+            val out = if (fromDrive) {
+                File(MusicStore.dir, "$id.m4a")
+            } else {
+                val src = YouTubeMusic.audio(id, Quality.forDownload(), preferM4a = true)
+                fetch(src, tmp)
+                File(MusicStore.dir, "$id.${src.suffix}")
+            }
             if (!tmp.renameTo(out)) throw IOException("Could not save $id")
             saveThumbnail(id)
             MusicStore.markDownloaded(id, out.absolutePath)

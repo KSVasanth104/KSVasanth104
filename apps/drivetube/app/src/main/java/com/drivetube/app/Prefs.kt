@@ -24,6 +24,7 @@ object Prefs {
     const val KEY_VIDEO_QUALITY = "video_quality"
     const val KEY_LANGUAGE = "music_language"
     const val KEY_DRIVE_SYNC = "drive_sync"
+    const val KEY_AUTO_SAVE = "auto_save_played"
 
     const val SOURCE_RESUME = "resume"
     const val SOURCE_FAVORITE = "favorite"
@@ -71,6 +72,9 @@ object Prefs {
 
     /** Language for the automatic collections and the YouTube tab, e.g. "Tamil" ("Any" = no language). */
     val musicLanguage: String get() = sp.getString(KEY_LANGUAGE, "Tamil") ?: "Tamil"
+
+    /** Download every song that plays for 30 seconds (and copy it to Google Drive when that is on). */
+    val autoSavePlayed: Boolean get() = sp.getBoolean(KEY_AUTO_SAVE, true)
 
     var driveSync: Boolean
         get() = sp.getBoolean(KEY_DRIVE_SYNC, false)

@@ -169,6 +169,7 @@ class MusicActivity : AppCompatActivity() {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         LibraryUpdater.fillEmpty(this)
+        DriveSync.sync(this)
         handleIntent(intent)
     }
 
@@ -225,6 +226,11 @@ class MusicActivity : AppCompatActivity() {
             "Downloaded",
             "${MusicStore.downloadCount()} songs · ${Formatter.formatShortFileSize(this, MusicStore.downloadedBytes())} · play without data",
         ) { openCollection(MusicStore.DOWNLOADS) }
+        if (Prefs.driveSync || MusicStore.driveCount() > 0) {
+            lib += Row.Item("In Google Drive", "${MusicStore.driveCount()} songs · kept in your Drive") {
+                openCollection(MusicStore.DRIVE)
+            }
+        }
         lib += Row.Item("Recently played", "${MusicStore.tracksOf(MusicStore.RECENT).size} songs") { openCollection(MusicStore.RECENT) }
         lib += Row.Header("Your playlists")
         val mine = MusicStore.collections().filter { !it.smart }
@@ -287,12 +293,8 @@ class MusicActivity : AppCompatActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
             return
         }
-        val n = DriveSync.enqueueAll(this)
-        Toast.makeText(
-            this,
-            if (n == 0) "All downloaded songs are already in Google Drive" else "Uploading $n songs to Google Drive",
-            Toast.LENGTH_SHORT,
-        ).show()
+        DriveSync.sync(this)
+        Toast.makeText(this, "Syncing with Google Drive…", Toast.LENGTH_SHORT).show()
     }
 
     // ---------------- YouTube tab ----------------

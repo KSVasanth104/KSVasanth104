@@ -43,6 +43,7 @@ object MusicStore {
     const val LIKED = "liked"
     const val DOWNLOADS = "downloads"
     const val RECENT = "recent"
+    const val DRIVE = "gdrive"
     private const val MAX_RECENT = 100
 
     private val defaultIds = listOf("new", "top", "2020s", "2010s", "2000s", "90s", "80s")
@@ -73,7 +74,7 @@ object MusicStore {
     private val liked = mutableListOf<String>()
     private val recent = mutableListOf<String>()
     private val downloads = LinkedHashMap<String, String>()
-    private val drive = HashMap<String, String>()
+    private val drive = LinkedHashMap<String, String>()
     private val removedDefaults = HashSet<String>()
     private var appliedLanguage: String? = null
 
@@ -142,6 +143,7 @@ object MusicStore {
         LIKED -> "Liked songs"
         DOWNLOADS -> "Downloaded"
         RECENT -> "Recently played"
+        DRIVE -> "In Google Drive"
         else -> collection(id)?.name ?: "Playlist"
     }
 
@@ -150,6 +152,7 @@ object MusicStore {
             LIKED -> liked
             DOWNLOADS -> downloads.keys.toList().asReversed()
             RECENT -> recent
+            DRIVE -> drive.keys.toList().asReversed()
             else -> collections.firstOrNull { it.id == id }?.trackIds ?: emptyList()
         }
         ids.mapNotNull { tracks[it] }
@@ -260,6 +263,18 @@ object MusicStore {
     // ---------- Google Drive copies ----------
     fun isOnDrive(id: String): Boolean = synchronized(lock) { id in drive }
     fun driveCount(): Int = synchronized(lock) { drive.size }
+
+    fun driveFileId(id: String): String? = synchronized(lock) { drive[id] }
+
+    /** Replaces the list of songs in Google Drive with what is really there. */
+    fun setDrive(files: Map<String, String>, info: List<Track>) {
+        synchronized(lock) {
+            info.forEach { t -> if (tracks[t.id]?.title.isNullOrBlank()) tracks[t.id] = t }
+            drive.clear()
+            drive.putAll(files)
+        }
+        changed()
+    }
 
     fun markOnDrive(id: String, fileId: String) {
         synchronized(lock) { drive[id] = fileId }

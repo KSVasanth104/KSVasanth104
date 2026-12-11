@@ -120,10 +120,16 @@ object DriveSync {
         val name = fileName(track, id) + ".$ext"
         val mime = if (ext == "webm") "audio/webm" else "audio/mp4"
 
+        // Already there (uploaded from another phone or before a reinstall)?
+        findById(token, folder, id)?.let {
+            MusicStore.markOnDrive(id, it)
+            return
+        }
         val meta = JSONObject()
             .put("name", name)
             .put("parents", JSONArray().put(folder))
-            .put("description", "YouTube video $id")
+            .put("appProperties", JSONObject().put("videoId", id))
+            .put("description", listOf(track?.title ?: "", track?.artist ?: "", "https://youtu.be/$id").joinToString("\n"))
         val start = Request.Builder()
             .url("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id")
             .header("Authorization", "Bearer $token")
@@ -144,6 +150,76 @@ object DriveSync {
             JSONObject(r.body?.string() ?: "{}").optString("id")
         }
         MusicStore.markOnDrive(id, fileId)
+    }
+
+    private fun findById(token: String, folder: String, id: String): String? {
+        val q = "'$folder' in parents and trashed = false and appProperties has { key='videoId' and value='$id' }"
+        val req = Request.Builder()
+            .url("https://www.googleapis.com/drive/v3/files?fields=files(id)&q=" + URLEncoder.encode(q, "UTF-8"))
+            .header("Authorization", "Bearer $token")
+            .build()
+        return client().newCall(req).execute().use { r ->
+            if (!r.isSuccessful) return@use null
+            JSONObject(r.body?.string() ?: "{}").optJSONArray("files")?.optJSONObject(0)?.optString("id")
+                ?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    /** Reads which songs are in the Drive folder, so they're kept and reused (also after a reinstall). */
+    fun restore(ctx: Context): Int {
+        val token = token(ctx)
+        val folder = folderId(token)
+        val files = LinkedHashMap<String, String>()
+        val info = mutableListOf<Track>()
+        var pageToken: String? = null
+        do {
+            val q = "'$folder' in parents and trashed = false"
+            val url = "https://www.googleapis.com/drive/v3/files?pageSize=1000&orderBy=createdTime" +
+                "&fields=nextPageToken,files(id,description,appProperties)&q=" + URLEncoder.encode(q, "UTF-8") +
+                (pageToken?.let { "&pageToken=" + URLEncoder.encode(it, "UTF-8") } ?: "")
+            val req = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
+            pageToken = client().newCall(req).execute().use { r ->
+                if (r.code == 404) Prefs.driveFolderId = null
+                if (!r.isSuccessful) throw IOException("Drive list failed: HTTP ${r.code}")
+                val o = JSONObject(r.body?.string() ?: "{}")
+                val arr = o.optJSONArray("files") ?: JSONArray()
+                for (i in 0 until arr.length()) {
+                    val f = arr.optJSONObject(i) ?: continue
+                    val vid = f.optJSONObject("appProperties")?.optString("videoId").orEmpty()
+                    if (vid.isBlank()) continue
+                    files[vid] = f.optString("id")
+                    val lines = f.optString("description").split("\n")
+                    info += Track(vid, lines.getOrElse(0) { "" }, lines.getOrElse(1) { "" })
+                }
+                o.optString("nextPageToken").takeIf { it.isNotBlank() }
+            }
+        } while (pageToken != null)
+        MusicStore.setDrive(files, info)
+        return files.size
+    }
+
+    /** Copies a song from Google Drive to [out]. */
+    fun download(ctx: Context, id: String, out: File) {
+        val fileId = MusicStore.driveFileId(id) ?: throw IOException("Not in Drive")
+        val req = Request.Builder()
+            .url("https://www.googleapis.com/drive/v3/files/$fileId?alt=media")
+            .header("Authorization", "Bearer ${token(ctx)}")
+            .build()
+        client().newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("Drive download failed: HTTP ${r.code}")
+            val body = r.body ?: throw IOException("Empty response")
+            out.outputStream().use { body.byteStream().copyTo(it) }
+        }
+    }
+
+    /** Reads what's in Drive, then uploads every downloaded song that isn't there yet. */
+    fun sync(ctx: Context) {
+        if (!Prefs.driveSync) return
+        val req = OneTimeWorkRequestBuilder<DriveSyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
+            .build()
+        WorkManager.getInstance(ctx).enqueueUniqueWork("drive_sync", ExistingWorkPolicy.KEEP, req)
     }
 
     private fun folderId(token: String): String {
@@ -200,6 +276,22 @@ object DriveSync {
         MessageDigest.getInstance("SHA-1").digest(cert ?: ByteArray(0)).joinToString(":") { "%02X".format(it) }
     } catch (e: Exception) {
         "unknown"
+    }
+}
+
+class DriveSyncWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
+    override fun doWork(): Result {
+        if (!Prefs.driveSync) return Result.success()
+        return try {
+            DriveSync.restore(applicationContext)
+            DriveSync.enqueueAll(applicationContext)
+            Result.success()
+        } catch (e: DriveSync.NotConnected) {
+            Result.failure()
+        } catch (e: Exception) {
+            Log.w("DriveSync", "Sync failed", e)
+            if (runAttemptCount < 3) Result.retry() else Result.failure()
+        }
     }
 }
 

@@ -59,12 +59,8 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.driveSync = ok
             findPreference<SwitchPreferenceCompat>(Prefs.KEY_DRIVE_SYNC)?.isChecked = ok
             if (ok) {
-                val n = DriveSync.enqueueAll(ctx)
-                Toast.makeText(
-                    ctx,
-                    "Google Drive connected." + if (n > 0) " Uploading $n downloaded songs." else "",
-                    Toast.LENGTH_LONG,
-                ).show()
+                DriveSync.sync(ctx)
+                Toast.makeText(ctx, "Google Drive connected. Syncing your songs…", Toast.LENGTH_LONG).show()
             } else if (error != null) {
                 AlertDialog.Builder(ctx)
                     .setTitle("Google Drive")
@@ -151,12 +147,8 @@ class SettingsActivity : AppCompatActivity() {
                 if (!Prefs.driveSync) {
                     Toast.makeText(ctx, "Turn on \"Save downloads to Google Drive\" first", Toast.LENGTH_SHORT).show()
                 } else {
-                    val n = DriveSync.enqueueAll(ctx)
-                    Toast.makeText(
-                        ctx,
-                        if (n == 0) "Everything is already in Google Drive" else "Uploading $n songs",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    DriveSync.sync(ctx)
+                    Toast.makeText(ctx, "Syncing with Google Drive…", Toast.LENGTH_SHORT).show()
                 }
                 true
             }
@@ -240,7 +232,7 @@ class SettingsActivity : AppCompatActivity() {
                     android.text.format.Formatter.formatShortFileSize(ctx, MusicStore.downloadedBytes()) + " · tap to manage"
             findPreference<androidx.preference.SwitchPreferenceCompat>(Prefs.KEY_OFFLINE)?.isChecked = Prefs.offlineMode
             findPreference<Preference>("drive_upload_all")?.summary =
-                "${MusicStore.driveCount()} of ${MusicStore.downloadCount()} downloaded songs are in Google Drive"
+                "${MusicStore.driveCount()} songs in Google Drive · ${MusicStore.downloadCount()} on this phone"
             findPreference<Preference>("update_filters")?.summary =
                 "Blocking ${"%,d".format(AdBlocker.count)} ad and tracker hosts. Tap to download ~80,000 more."
         }

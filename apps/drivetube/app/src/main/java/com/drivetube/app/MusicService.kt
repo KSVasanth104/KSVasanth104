@@ -2,6 +2,8 @@ package com.drivetube.app
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -48,6 +50,7 @@ class MusicService : MediaSessionService() {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (isPlaying) {
+                    scheduleAutoSave(player)
                     errorsInRow = 0
                     Prefs.lastSource = "music"
                     PlayerBridge.pause() // only one thing plays at a time
@@ -57,6 +60,7 @@ class MusicService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 mediaItem?.let { MusicStore.addRecent(TrackItems.toTrack(it).let { t -> MusicStore.track(t.id) ?: t }) }
+                scheduleAutoSave(player)
                 saveQueue(player)
             }
         })
@@ -79,6 +83,22 @@ class MusicService : MediaSessionService() {
             .build()
     }
 
+    private val autoSave = Handler(Looper.getMainLooper())
+
+    /** A song that keeps playing for 30 seconds is saved to the phone (and to Google Drive). */
+    private fun scheduleAutoSave(player: Player) {
+        autoSave.removeCallbacksAndMessages(null)
+        val item = player.currentMediaItem ?: return
+        val id = TrackItems.toTrack(item).id
+        autoSave.postDelayed({
+            val now = player.currentMediaItem ?: return@postDelayed
+            val t = TrackItems.toTrack(now)
+            if (Prefs.autoSavePlayed && t.id == id && player.isPlaying && t.id.length == 11) {
+                Downloads.enqueue(this, MusicStore.track(t.id) ?: t)
+            }
+        }, 30_000)
+    }
+
     private fun saveQueue(player: Player) {
         val count = player.mediaItemCount
         if (count == 0) return
@@ -96,6 +116,7 @@ class MusicService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        autoSave.removeCallbacksAndMessages(null)
         session?.run {
             player.release()
             release()

@@ -164,6 +164,7 @@ class CollectionActivity : AppCompatActivity() {
         empty.text = when {
             id == MusicStore.DOWNLOADS -> "No downloads yet. Use ⋮ › Download on a song, or \"Keep offline\" on a collection."
             id == MusicStore.LIKED -> "Songs you like appear here."
+            id == MusicStore.DRIVE -> "Nothing in Google Drive yet. Turn on Settings › Save downloads to Google Drive."
             c?.smart == true && LibraryUpdater.running -> "Loading songs…"
             c?.smart == true -> "No songs yet. Tap Update when you're online."
             else -> "Nothing here yet."

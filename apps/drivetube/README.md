@@ -31,10 +31,14 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
   Without signal the app automatically plays only what's downloaded or cached.
 
 ## Google Drive
-Turn on **Settings › Save downloads to Google Drive** and every song you download is also copied to
+**Save every song I play** (on by default): any song you listen to for 30 seconds is downloaded
+automatically, so you don't have to tap Download. Turn on **Settings › Save downloads to Google Drive**
+and every song saved on the phone is also copied to
 a **DriveTube Music** folder in your Google Drive (files are named "Artist - Title.m4a"; AAC audio,
-which every phone, car and computer plays like an MP3). *Upload all downloaded songs now* sends the
-ones you already have. Uploads follow the *Download on Wi-Fi only* setting.
+which every phone, car and computer plays like an MP3). *Sync with Google Drive now* sends the
+ones you already have. Songs stay in Drive when you remove them from the phone; **Library › In Google
+Drive** lists them, and downloading one again takes it from Drive instead of YouTube. After a reinstall
+or on a new phone, turning Drive on again finds the songs already there. Uploads follow the *Download on Wi-Fi only* setting.
 
 **One-time setup** (Google requires it for any app that isn't on the Play Store; ~5 minutes, free).
 The app shows these steps, with a *Copy SHA-1* button, under *Settings › Google Drive setup*:

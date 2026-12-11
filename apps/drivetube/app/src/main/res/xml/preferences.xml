@@ -65,13 +65,13 @@
             app:defaultValue="false"
             app:iconSpaceReserved="false"
             app:key="drive_sync"
-            app:summary="Every song you download is also saved to the \"DriveTube Music\" folder in your Google Drive"
+            app:summary="Every song saved on the phone is also kept in the &quot;DriveTube Music&quot; folder in your Google Drive. Removing a song from the phone keeps it in Drive."
             app:title="Save downloads to Google Drive" />
 
         <Preference
             app:iconSpaceReserved="false"
             app:key="drive_upload_all"
-            app:title="Upload all downloaded songs now" />
+            app:title="Sync with Google Drive now" />
 
         <Preference
             app:iconSpaceReserved="false"
@@ -107,6 +107,13 @@
             app:key="video_quality"
             app:title="Video quality in the browser"
             app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="auto_save_played"
+            app:summary="Any song you listen to for 30 seconds is downloaded automatically (and copied to Google Drive when that is on)"
+            app:title="Save every song I play" />
 
         <SwitchPreferenceCompat
             app:defaultValue="true"
