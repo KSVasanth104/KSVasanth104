@@ -57,6 +57,7 @@ object MusicStore {
         Mood("philosophy", "Philosophy", "philosophical songs", "tamil thathuva padalgal philosophical songs"),
         Mood("love", "Love", "love songs", "tamil love songs"),
         Mood("travel", "Travel", "travel road trip songs", "tamil travel road trip songs"),
+        Mood("indie", "Independent & viral", "independent album songs viral", "tamil independent album songs viral"),
         Mood("melody", "Melodies", "melody songs", "tamil melody songs"),
         Mood("party", "Dance & party", "dance party songs", "tamil kuthu dance songs"),
         Mood("sad", "Sad songs", "sad songs", "tamil sad songs"),
@@ -104,6 +105,22 @@ object MusicStore {
 
     fun searchText(query: String): String = query.replace(YEAR, java.time.Year.now().toString())
 
+    /**
+     * Trending mixes several searches ("|" separated): charts, independent (non-film) album songs,
+     * viral songs, and for Tamil the songs made popular by Vijay TV shows.
+     */
+    private fun trendingQuery(language: String, any: Boolean): String {
+        if (any) return "trending songs $YEAR | viral songs $YEAR | independent music hits $YEAR"
+        val q = language.lowercase()
+        val parts = mutableListOf(
+            "trending $q songs $YEAR",
+            "$q independent album songs $YEAR",
+            "$q viral songs $YEAR",
+        )
+        if (q == "tamil") parts += "vijay tv show songs $YEAR"
+        return parts.joinToString(" | ")
+    }
+
     private val defaultIds = listOf("foryou", "new", "trending", "top", "2020s", "2010s", "2000s", "90s", "80s")
 
     /** The built-in auto-updating collections, in the chosen music language. */
@@ -114,7 +131,7 @@ object MusicStore {
         return listOf(
             MusicCollection("foryou", "For you", FOR_YOU_QUERY, true),
             MusicCollection("new", if (any) "New releases" else "New ${l}songs", if (any) "new music this week" else "new ${q}songs $YEAR", true, keepOffline = true),
-            MusicCollection("trending", if (any) "Trending now" else "Trending ${l}songs", if (any) "trending songs $YEAR" else "trending ${q}songs $YEAR", true),
+            MusicCollection("trending", if (any) "Trending now" else "Trending ${l}songs", trendingQuery(language, any), true),
             MusicCollection("top", if (any) "Top songs right now" else "Top ${l}songs", if (any) "top 100 songs" else "top ${q}songs", true),
             MusicCollection("2020s", "2020s ${l}hits", "2020s ${q}hits", true),
             MusicCollection("2010s", "2010s ${l}hits", "2010s ${q}hits", true),

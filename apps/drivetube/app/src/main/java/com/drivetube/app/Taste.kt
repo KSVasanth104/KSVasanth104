@@ -147,7 +147,16 @@ object Recommender {
 
     /** Songs for an auto-updating collection: fresh ones first, skipped-out songs dropped. */
     fun collection(query: String, old: List<String>): List<Track> {
-        val found = YouTubeMusic.collectionTracks(query, round())
+        // Several searches ("a | b | c") are mixed together, so each kind of song shows up.
+        val parts = query.split("|").map { it.trim() }.filter { it.isNotEmpty() }
+        val sources = if (parts.size <= 1) listOf(YouTubeMusic.collectionTracks(query, round()))
+        else parts.map { p -> runCatching { YouTubeMusic.collectionTracks(p, round()).take(40) }.getOrDefault(emptyList()) }
+        val mixed = LinkedHashMap<String, Track>()
+        for (i in 0 until (sources.maxOfOrNull { it.size } ?: 0)) {
+            sources.forEach { src -> src.getOrNull(i)?.let { mixed.putIfAbsent(it.id, it) } }
+        }
+        // Songs only: no full TV episodes or hour-long jukeboxes.
+        val found = mixed.values.filter { it.duration == 0L || it.duration in 60..900 }
         if (found.isEmpty()) return found
         val oldSet = old.toSet()
         val fresh = found.filter { it.id !in oldSet }
