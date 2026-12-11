@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
@@ -47,6 +48,11 @@ enum class Quality {
     }
 }
 
+/** A YouTube video shown with its thumbnail in the YouTube tab. */
+data class Video(val track: Track, val info: String)
+
+class VideoPage(val items: List<Video>, val next: Page?)
+
 data class AudioSource(val url: String, val headers: Map<String, String>, val suffix: String, val expiresAt: Long)
 
 /** YouTube / YouTube Music access through NewPipe Extractor: search, playlists, audio-only streams. */
@@ -69,12 +75,17 @@ object YouTubeMusic {
 
     // ---------------- audio streams ----------------
 
-    fun audio(id: String, q: Quality): AudioSource {
-        val key = "$id:$q"
+    /**
+     * Audio-only stream for a video. [preferM4a]: pick AAC/.m4a (plays everywhere, also in
+     * Google Drive) over WebM/Opus.
+     */
+    fun audio(id: String, q: Quality, preferM4a: Boolean = false): AudioSource {
+        val key = "$id:$q:$preferM4a"
         sources[key]?.let { if (it.expiresAt > System.currentTimeMillis() + 120_000) return it }
         val info = streamInfo(id)
-        val streams = info.audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
-        if (streams.isEmpty()) throw IOException("No audio stream for $id")
+        val all = info.audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+        if (all.isEmpty()) throw IOException("No audio stream for $id")
+        val streams = if (preferM4a) all.filter { it.format == MediaFormat.M4A }.ifEmpty { all } else all
         val pick = when (q) {
             Quality.SAVER -> streams.minBy { kbps(it) }
             Quality.HIGH -> streams.maxBy { kbps(it) }
@@ -152,6 +163,40 @@ object YouTubeMusic {
 
     fun searchSongs(query: String): List<Track> =
         search(query, "music_songs").filterIsInstance<StreamInfoItem>().mapNotNull(::toTrack)
+
+    /** YouTube video search (all videos, not just YouTube Music), page by page. */
+    fun searchVideos(query: String, page: Page? = null): VideoPage {
+        val handler = yt.searchQHFactory.fromQuery(query, listOf("videos"), "")
+        val items: List<InfoItem>
+        val next: Page?
+        if (page == null) {
+            val info = SearchInfo.getInfo(yt, handler)
+            items = info.relatedItems
+            next = info.nextPage
+        } else {
+            val more = SearchInfo.getMoreItems(yt, handler, page)
+            items = more.items
+            next = more.nextPage
+        }
+        val videos = items.filterIsInstance<StreamInfoItem>()
+            .filter { it.duration > 0 } // skip live streams
+            .mapNotNull { v -> toTrack(v)?.let { Video(it, videoInfo(v)) } }
+        return VideoPage(videos, if (Page.isValid(next)) next else null)
+    }
+
+    private fun videoInfo(v: StreamInfoItem): String {
+        val views = v.viewCount.let {
+            when {
+                it >= 1_000_000_000 -> "%.1fB views".format(it / 1e9)
+                it >= 1_000_000 -> "%.1fM views".format(it / 1e6)
+                it >= 1_000 -> "%.0fK views".format(it / 1e3)
+                it > 0 -> "$it views"
+                else -> null
+            }
+        }
+        return listOfNotNull(cleanArtist(v.uploaderName).takeIf { it.isNotBlank() }, views, v.textualUploadDate)
+            .joinToString(" · ")
+    }
 
     private fun search(query: String, filter: String): List<InfoItem> {
         val handler = yt.searchQHFactory.fromQuery(query, listOf(filter), "")

@@ -3,10 +3,14 @@
 An Android app that is a music player, an ad-blocking YouTube browser, and a car player in one.
 
 ## Music player
-- **Home** has collections that **update themselves** every 12 hours: *New releases*,
-  *Top songs right now*, *2020s hits*, *2010s hits*, *2000s hits*, *90s hits*, *80s hits*.
-  New songs get a **NEW** badge and you get a notification. Add your own collection with any search
-  (for example "90s Tamil hits", "A. R. Rahman", "Bollywood party") or paste a YouTube playlist link.
+- **Home** has collections that **update themselves** every 12 hours, in your **music language**
+  (Tamil by default; Settings › Music language): *New Tamil songs*, *Top Tamil songs*,
+  *2020s/2010s/2000s/90s/80s Tamil hits*. New songs get a **NEW** badge and you get a notification.
+  Add your own collection with any search (for example "A. R. Rahman", "Ilaiyaraaja 80s") or paste
+  a YouTube playlist link. Changing the language reloads the built-in collections straight away.
+- **YouTube** tab (also the video icon at the top): YouTube videos as **thumbnails**, starting with
+  songs in your language. Search anything; tapping a video plays it **as audio only** in the music
+  player, with related videos queued after it. No video is streamed.
 - **Search** YouTube Music songs, **Like** songs, make **playlists**, see **Recently played**.
 - Lock-screen and notification controls, car display, steering-wheel buttons; pauses when
   Bluetooth/headphones disconnect.
@@ -26,6 +30,24 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 - **Offline mode** (cloud icon on Home): only downloaded songs play and no data is used.
   Without signal the app automatically plays only what's downloaded or cached.
 
+## Google Drive
+Turn on **Settings › Save downloads to Google Drive** and every song you download is also copied to
+a **DriveTube Music** folder in your Google Drive (files are named "Artist - Title.m4a"; AAC audio,
+which every phone, car and computer plays like an MP3). *Upload all downloaded songs now* sends the
+ones you already have. Uploads follow the *Download on Wi-Fi only* setting.
+
+**One-time setup** (Google requires it for any app that isn't on the Play Store; ~5 minutes, free).
+The app shows these steps, with a *Copy SHA-1* button, under *Settings › Google Drive setup*:
+1. Open <https://console.cloud.google.com>, create a project.
+2. *APIs & Services › Library*: enable **Google Drive API**.
+3. *OAuth consent screen*: External; app name and your email; add your own Gmail as a **test user**.
+4. *Credentials › Create credentials › OAuth client ID › Android*:
+   package `com.drivetube.app` and the SHA-1 shown in the app (also in the download page's notes).
+5. Back in the app, turn on *Save downloads to Google Drive* and pick your account.
+
+The app asks only for the `drive.file` permission: it can see the files it created, nothing else in
+your Drive.
+
 ## Car
 When your phone connects to the car's Bluetooth, it starts playing **audio only**: what you were
 last playing, your car pick (a song, playlist or collection), your downloads shuffled (good for
@@ -35,7 +57,7 @@ One-time setup in **⋮ › Settings**: Step 1 *Display over other apps*, Step 2
 then **Test it now**.
 
 ## Ad-free browser
-Globe icon on Home. Blocks ad/tracker servers on every site, removes and skips YouTube ads,
+⋮ › *Ad-free web browser*. Blocks ad/tracker servers on every site, removes and skips YouTube ads,
 plays in the background. Menu › *Play as audio only* sends the current video to the music player.
 
 ## Install
@@ -45,6 +67,12 @@ On your Android phone, open this link. It downloads the newest APK straight away
 
 Open the downloaded file to install (allow installing from your browser the first time).
 Every new build replaces the file behind the same link, so reinstalling from it updates the app.
+
+**Version 3.0 and later are signed with one fixed key**, so later updates install over the top.
+If you installed an earlier build, uninstall it once before installing 3.0. The key is kept in this
+repository's private GitHub Actions cache, not in the code. GitHub drops a cache that isn't used for
+7 days; if that happens the next build gets a new key, and you uninstall once more and redo step 4
+of the Google Drive setup with the new SHA-1.
 
 ## Notes
 - Android only.
@@ -64,6 +92,7 @@ Every new build replaces the file behind the same link, so reinstalling from it 
 | `MusicCache.kt` | Downloaded files → cache → stream; picks data-saver quality on mobile data |
 | `Downloads.kt` | Offline downloads (WorkManager, Wi-Fi only by default) |
 | `LibraryUpdater.kt` | Auto-updating collections and new-release notifications |
-| `MusicStore.kt` | Library: collections, liked, downloads, recently played |
+| `MusicStore.kt` | Library: collections (per language), liked, downloads, recently played |
+| `DriveSync.kt` | Copies downloads to Google Drive (drive.file, resumable upload) |
 | `MainActivity.kt`, `assets/inject.js`, `AdBlocker.kt`, `PlaybackService.kt` | Ad-blocking browser, background video, audio-only switch |
 | `BluetoothReceiver.kt`, `CarAutoplay.kt` | Start playing when the car connects |

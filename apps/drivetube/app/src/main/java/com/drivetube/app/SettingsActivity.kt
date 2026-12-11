@@ -3,6 +3,8 @@ package com.drivetube.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -10,12 +12,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SwitchPreferenceCompat
 
 class SettingsActivity : AppCompatActivity() {
 
@@ -42,6 +48,64 @@ class SettingsActivity : AppCompatActivity() {
                 if (granted) findPreference<MultiSelectListPreference>(Prefs.KEY_DEVICES)?.let { onDisplayPreferenceDialog(it) }
             }
 
+        private val driveConsent =
+            registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+                val (ok, error) = DriveSync.handleResult(requireContext(), r.data)
+                driveConnected(ok, error)
+            }
+
+        private fun driveConnected(ok: Boolean, error: String?) {
+            val ctx = context ?: return
+            Prefs.driveSync = ok
+            findPreference<SwitchPreferenceCompat>(Prefs.KEY_DRIVE_SYNC)?.isChecked = ok
+            if (ok) {
+                val n = DriveSync.enqueueAll(ctx)
+                Toast.makeText(
+                    ctx,
+                    "Google Drive connected." + if (n > 0) " Uploading $n downloaded songs." else "",
+                    Toast.LENGTH_LONG,
+                ).show()
+            } else if (error != null) {
+                AlertDialog.Builder(ctx)
+                    .setTitle("Google Drive")
+                    .setMessage(error)
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+            refreshStatus()
+        }
+
+        private fun showDriveSetup() {
+            val ctx = requireContext()
+            val sha1 = DriveSync.signingSha1(ctx)
+            val text = """
+                Google needs to know about this app once before it can save to your Drive (about 5 minutes, free):
+
+                1. Open console.cloud.google.com and create a project (any name).
+                2. APIs & Services › Library: enable "Google Drive API".
+                3. OAuth consent screen: choose External, fill in the app name and your email, and add your own Gmail address as a test user.
+                4. Credentials › Create credentials › OAuth client ID › Android:
+                   Package name: ${ctx.packageName}
+                   SHA-1: $sha1
+                5. Come back here and turn on "Save downloads to Google Drive".
+
+                Songs go into a folder called "${DriveSync.FOLDER_NAME}". The app can only see files it created there.
+            """.trimIndent()
+            AlertDialog.Builder(ctx)
+                .setTitle("Google Drive setup")
+                .setMessage(text)
+                .setPositiveButton("Copy SHA-1") { _, _ ->
+                    ctx.getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText("SHA-1", sha1))
+                    Toast.makeText(ctx, "SHA-1 copied", Toast.LENGTH_SHORT).show()
+                }
+                .setNeutralButton("Open Google Cloud") { _, _ ->
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://console.cloud.google.com/apis/credentials")))
+                }
+                .setNegativeButton("Close", null)
+                .show()
+        }
+
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.preferences, rootKey)
             val pkg = requireContext().packageName
@@ -57,6 +121,50 @@ class SettingsActivity : AppCompatActivity() {
                 }
                 setOnPreferenceChangeListener { _, _ ->
                     view?.post { refreshDevices() }
+                    true
+                }
+            }
+
+            findPreference<Preference>(Prefs.KEY_LANGUAGE)?.setOnPreferenceChangeListener { _, value ->
+                val lang = value as String
+                view?.post {
+                    val ctx = context ?: return@post
+                    if (MusicStore.applyLanguage(lang)) {
+                        LibraryUpdater.fillEmpty(ctx)
+                        Toast.makeText(ctx, "Loading $lang songs into your collections…", Toast.LENGTH_LONG).show()
+                    }
+                }
+                true
+            }
+
+            findPreference<SwitchPreferenceCompat>(Prefs.KEY_DRIVE_SYNC)?.setOnPreferenceChangeListener { _, value ->
+                if (value == true) {
+                    DriveSync.connect(requireActivity(), driveConsent) { ok, error -> driveConnected(ok, error) }
+                    false // switched on only once Google says yes
+                } else {
+                    true
+                }
+            }
+
+            findPreference<Preference>("drive_upload_all")?.setOnPreferenceClickListener {
+                val ctx = requireContext()
+                if (!Prefs.driveSync) {
+                    Toast.makeText(ctx, "Turn on \"Save downloads to Google Drive\" first", Toast.LENGTH_SHORT).show()
+                } else {
+                    val n = DriveSync.enqueueAll(ctx)
+                    Toast.makeText(
+                        ctx,
+                        if (n == 0) "Everything is already in Google Drive" else "Uploading $n songs",
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                true
+            }
+
+            findPreference<Preference>("drive_setup")?.apply {
+                summary = "Needed once. Package ${pkg}, SHA-1 ${DriveSync.signingSha1(requireContext())}"
+                setOnPreferenceClickListener {
+                    showDriveSetup()
                     true
                 }
             }
@@ -131,6 +239,8 @@ class SettingsActivity : AppCompatActivity() {
                 "${MusicStore.downloadCount()} songs · " +
                     android.text.format.Formatter.formatShortFileSize(ctx, MusicStore.downloadedBytes()) + " · tap to manage"
             findPreference<androidx.preference.SwitchPreferenceCompat>(Prefs.KEY_OFFLINE)?.isChecked = Prefs.offlineMode
+            findPreference<Preference>("drive_upload_all")?.summary =
+                "${MusicStore.driveCount()} of ${MusicStore.downloadCount()} downloaded songs are in Google Drive"
             findPreference<Preference>("update_filters")?.summary =
                 "Blocking ${"%,d".format(AdBlocker.count)} ad and tracker hosts. Tap to download ~80,000 more."
         }

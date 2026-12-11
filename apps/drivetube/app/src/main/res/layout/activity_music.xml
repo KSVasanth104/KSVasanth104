@@ -37,8 +37,8 @@
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Browser"
-            android:src="@drawable/ic_globe" />
+            android:contentDescription="YouTube"
+            android:src="@drawable/ic_video" />
 
         <ImageButton
             android:id="@+id/btn_music_menu"
@@ -104,6 +104,42 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/search_results"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/page_youtube"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <EditText
+                android:id="@+id/yt_search_box"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_margin="12dp"
+                android:background="@drawable/url_bar_bg"
+                android:hint="Search YouTube"
+                android:imeOptions="actionSearch"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:singleLine="true"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary" />
+
+            <ProgressBar
+                android:id="@+id/yt_progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/yt_results"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
         </LinearLayout>

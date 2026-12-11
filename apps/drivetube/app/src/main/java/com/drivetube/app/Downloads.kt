@@ -67,7 +67,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
         }
         Downloads.started(id)
         return try {
-            val src = YouTubeMusic.audio(id, Quality.forDownload())
+            val src = YouTubeMusic.audio(id, Quality.forDownload(), preferM4a = true)
             val tmp = File(MusicStore.dir, "$id.part")
             val out = File(MusicStore.dir, "$id.${src.suffix}")
             fetch(src, tmp)
@@ -75,6 +75,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
             saveThumbnail(id)
             MusicStore.markDownloaded(id, out.absolutePath)
             Downloads.finished(id)
+            DriveSync.enqueue(applicationContext, id)
             Result.success()
         } catch (e: Exception) {
             YouTubeMusic.forget(id)

@@ -3,6 +3,15 @@
     <string name="library">Library</string>
     <string name="settings">Settings</string>
     <string name="url_hint">Search YouTube or type a web address</string>
+    <string-array name="language_values">
+        <item>Tamil</item>
+        <item>Hindi</item>
+        <item>Telugu</item>
+        <item>Malayalam</item>
+        <item>Kannada</item>
+        <item>English</item>
+        <item>Any</item>
+    </string-array>
     <string-array name="source_entries">
         <item>Resume what I was last playing</item>
         <item>My car pick (a song, playlist or collection)</item>

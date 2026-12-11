@@ -45,15 +45,23 @@ object MusicStore {
     const val RECENT = "recent"
     private const val MAX_RECENT = 100
 
-    private val defaults = listOf(
-        MusicCollection("new", "New releases", "new music this week", true, keepOffline = true),
-        MusicCollection("top", "Top songs right now", "top 100 songs", true),
-        MusicCollection("2020s", "2020s hits", "2020s hits", true),
-        MusicCollection("2010s", "2010s hits", "2010s hits", true),
-        MusicCollection("2000s", "2000s hits", "2000s hits", true),
-        MusicCollection("90s", "90s hits", "90s hits", true),
-        MusicCollection("80s", "80s hits", "80s hits", true),
-    )
+    private val defaultIds = listOf("new", "top", "2020s", "2010s", "2000s", "90s", "80s")
+
+    /** The built-in auto-updating collections, in the chosen music language. */
+    private fun defaultsFor(language: String): List<MusicCollection> {
+        val any = language.isBlank() || language.equals("Any", true)
+        val l = if (any) "" else "$language "
+        val q = l.lowercase()
+        return listOf(
+            MusicCollection("new", if (any) "New releases" else "New ${l}songs", if (any) "new music this week" else "new ${q}songs", true, keepOffline = true),
+            MusicCollection("top", if (any) "Top songs right now" else "Top ${l}songs", if (any) "top 100 songs" else "top ${q}songs", true),
+            MusicCollection("2020s", "2020s ${l}hits", "2020s ${q}hits", true),
+            MusicCollection("2010s", "2010s ${l}hits", "2010s ${q}hits", true),
+            MusicCollection("2000s", "2000s ${l}hits", "2000s ${q}hits", true),
+            MusicCollection("90s", "90s ${l}hits", "90s ${q}hits", true),
+            MusicCollection("80s", "80s ${l}hits", "80s ${q}hits", true),
+        )
+    }
 
     private val lock = Any()
     private lateinit var file: File
@@ -65,6 +73,9 @@ object MusicStore {
     private val liked = mutableListOf<String>()
     private val recent = mutableListOf<String>()
     private val downloads = LinkedHashMap<String, String>()
+    private val drive = HashMap<String, String>()
+    private val removedDefaults = HashSet<String>()
+    private var appliedLanguage: String? = null
 
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
     private val main = Handler(Looper.getMainLooper())
@@ -75,9 +86,36 @@ object MusicStore {
         file = File(ctx.filesDir, "music_library.json")
         synchronized(lock) {
             load()
-            if (collections.isEmpty()) collections.addAll(defaults)
         }
+        // Only on a language change, so a collection whose search you edited keeps your search.
+        if (appliedLanguage != Prefs.musicLanguage) applyLanguage(Prefs.musicLanguage)
     }
+
+    /**
+     * Makes the built-in collections match the music language. Collections whose search changed
+     * are emptied and reloaded on the next update.
+     */
+    fun applyLanguage(language: String): Boolean {
+        var changed = false
+        synchronized(lock) {
+            appliedLanguage = language
+            defaultsFor(language).forEachIndexed { order, wanted ->
+                if (wanted.id in removedDefaults) return@forEachIndexed
+                val idx = collections.indexOfFirst { it.id == wanted.id }
+                if (idx < 0) {
+                    collections.add(order.coerceAtMost(collections.size), wanted)
+                    changed = true
+                } else if (collections[idx].query != wanted.query) {
+                    collections[idx] = wanted.copy(keepOffline = collections[idx].keepOffline)
+                    changed = true
+                }
+            }
+        }
+        if (changed) changed() else save()
+        return changed
+    }
+
+    fun isDefault(id: String) = id in defaultIds
 
     fun addListener(l: () -> Unit) { listeners.add(l) }
     fun removeListener(l: () -> Unit) { listeners.remove(l) }
@@ -161,7 +199,10 @@ object MusicStore {
     fun removeFromCollection(id: String, trackId: String) = modify(id) { it.copy(trackIds = it.trackIds - trackId) }
 
     fun removeCollection(id: String) {
-        synchronized(lock) { collections.removeAll { it.id == id } }
+        synchronized(lock) {
+            collections.removeAll { it.id == id }
+            if (id in defaultIds) removedDefaults.add(id)
+        }
         changed()
     }
 
@@ -216,6 +257,15 @@ object MusicStore {
         return p
     }
 
+    // ---------- Google Drive copies ----------
+    fun isOnDrive(id: String): Boolean = synchronized(lock) { id in drive }
+    fun driveCount(): Int = synchronized(lock) { drive.size }
+
+    fun markOnDrive(id: String, fileId: String) {
+        synchronized(lock) { drive[id] = fileId }
+        changed()
+    }
+
     // ---------- persistence ----------
     private fun changed() {
         save()
@@ -238,7 +288,7 @@ object MusicStore {
         val o = JSONObject()
         val needed = HashSet<String>()
         collections.forEach { needed.addAll(it.trackIds) }
-        needed.addAll(liked); needed.addAll(recent); needed.addAll(downloads.keys)
+        needed.addAll(liked); needed.addAll(recent); needed.addAll(downloads.keys); needed.addAll(drive.keys)
         o.put("tracks", JSONArray().apply { needed.forEach { id -> tracks[id]?.let { put(it.toJson()) } } })
         o.put("collections", JSONArray().apply {
             collections.forEach { c ->
@@ -252,6 +302,9 @@ object MusicStore {
         o.put("liked", JSONArray(liked))
         o.put("recent", JSONArray(recent))
         o.put("downloads", JSONObject().apply { downloads.forEach { (k, v) -> put(k, v) } })
+        o.put("language", appliedLanguage ?: JSONObject.NULL)
+        o.put("removedDefaults", JSONArray(removedDefaults.toList()))
+        o.put("drive", JSONObject().apply { drive.forEach { (k, v) -> put(k, v) } })
         return o
     }
 
@@ -287,6 +340,9 @@ object MusicStore {
                     if (File(p).exists()) downloads[k] = p
                 }
             }
+            appliedLanguage = if (o.isNull("language")) null else o.optString("language")
+            removedDefaults.addAll(o.optJSONArray("removedDefaults").strings())
+            o.optJSONObject("drive")?.let { d -> d.keys().forEach { k -> drive[k] = d.optString(k) } }
         } catch (_: Exception) {
         }
     }

@@ -32,14 +32,19 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import org.schabi.newpipe.extractor.Page
 import java.util.concurrent.Executors
 
-/** The music app: Home (auto-updating collections), Search, Library. */
+/** The music app: Home (auto-updating collections), YouTube (videos played as audio), Search, Library. */
 class MusicActivity : AppCompatActivity() {
 
     private lateinit var home: RecyclerView
     private lateinit var searchPage: View
     private lateinit var libraryList: RecyclerView
+    private lateinit var youtubePage: View
+    private lateinit var ytBox: EditText
+    private lateinit var ytProgress: ProgressBar
+    private lateinit var bottomNav: BottomNavigationView
     private lateinit var searchBox: EditText
     private lateinit var searchProgress: ProgressBar
     private lateinit var offlineBanner: TextView
@@ -49,6 +54,13 @@ class MusicActivity : AppCompatActivity() {
     private val homeAdapter = HomeAdapter()
     private val libraryAdapter = RowsAdapter()
     private lateinit var searchAdapter: TrackAdapter
+    private val videoAdapter = VideoAdapter()
+
+    // YouTube tab state
+    private var ytQuery: String? = null
+    private var ytNext: Page? = null
+    private var ytLoading = false
+    private var ytFeedLanguage: String? = null
 
     private val bg = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
@@ -65,6 +77,10 @@ class MusicActivity : AppCompatActivity() {
         home = findViewById(R.id.page_home)
         searchPage = findViewById(R.id.page_search)
         libraryList = findViewById(R.id.page_library)
+        youtubePage = findViewById(R.id.page_youtube)
+        ytBox = findViewById(R.id.yt_search_box)
+        ytProgress = findViewById(R.id.yt_progress)
+        bottomNav = findViewById(R.id.bottom_nav)
         searchBox = findViewById(R.id.search_box)
         searchProgress = findViewById(R.id.search_progress)
         offlineBanner = findViewById(R.id.offline_banner)
@@ -86,6 +102,27 @@ class MusicActivity : AppCompatActivity() {
             layoutManager = LinearLayoutManager(this@MusicActivity)
             adapter = searchAdapter
         }
+        val ytLayout = LinearLayoutManager(this)
+        findViewById<RecyclerView>(R.id.yt_results).apply {
+            layoutManager = ytLayout
+            adapter = videoAdapter
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                    if (dy > 0 && ytLayout.findLastVisibleItemPosition() >= videoAdapter.itemCount - 4) loadVideos(more = true)
+                }
+            })
+        }
+        ytBox.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(ytBox.windowToken, 0)
+                val q = ytBox.text.toString().trim()
+                ytQuery = q.ifEmpty { null }
+                loadVideos(more = false)
+                true
+            } else {
+                false
+            }
+        }
         libraryList.layoutManager = LinearLayoutManager(this)
         libraryList.adapter = libraryAdapter
 
@@ -98,15 +135,19 @@ class MusicActivity : AppCompatActivity() {
             }
         }
 
-        findViewById<BottomNavigationView>(R.id.bottom_nav).setOnItemSelectedListener { item ->
+        bottomNav.setOnItemSelectedListener { item ->
             home.visibility = if (item.itemId == R.id.nav_home) View.VISIBLE else View.GONE
+            youtubePage.visibility = if (item.itemId == R.id.nav_youtube) View.VISIBLE else View.GONE
+            if (item.itemId == R.id.nav_youtube && (videoAdapter.items.isEmpty() || ytFeedLanguage != Prefs.musicLanguage)) {
+                loadVideos(more = false)
+            }
             searchPage.visibility = if (item.itemId == R.id.nav_search) View.VISIBLE else View.GONE
             libraryList.visibility = if (item.itemId == R.id.nav_library) View.VISIBLE else View.GONE
             true
         }
 
         findViewById<ImageButton>(R.id.btn_browser).setOnClickListener {
-            startActivity(Intent(this, MainActivity::class.java))
+            bottomNav.selectedItemId = R.id.nav_youtube
         }
         offlineButton.setOnClickListener {
             Prefs.offlineMode = !Prefs.offlineMode
@@ -141,6 +182,9 @@ class MusicActivity : AppCompatActivity() {
         super.onStart()
         mini.attach()
         refresh()
+        if (youtubePage.visibility == View.VISIBLE && ytQuery == null && ytFeedLanguage != Prefs.musicLanguage) {
+            loadVideos(more = false)
+        }
     }
 
     override fun onStop() {
@@ -228,11 +272,121 @@ class MusicActivity : AppCompatActivity() {
                     LibraryUpdater.refreshNow(this)
                     Toast.makeText(this, "Checking for new music…", Toast.LENGTH_SHORT).show()
                 }
+                R.id.m_browser -> startActivity(Intent(this, MainActivity::class.java))
+                R.id.m_drive -> uploadToDrive()
                 R.id.m_settings -> startActivity(Intent(this, SettingsActivity::class.java))
             }
             true
         }
         popup.show()
+    }
+
+    private fun uploadToDrive() {
+        if (!Prefs.driveSync) {
+            Toast.makeText(this, "Turn on \"Save downloads to Google Drive\" in Settings first", Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, SettingsActivity::class.java))
+            return
+        }
+        val n = DriveSync.enqueueAll(this)
+        Toast.makeText(
+            this,
+            if (n == 0) "All downloaded songs are already in Google Drive" else "Uploading $n songs to Google Drive",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    // ---------------- YouTube tab ----------------
+
+    private fun feedQuery(): String {
+        val lang = Prefs.musicLanguage
+        return if (lang == "Any") "music" else "$lang songs"
+    }
+
+    private fun loadVideos(more: Boolean) {
+        if (ytLoading) return
+        if (more && ytNext == null) return
+        if (MusicPlayer.offlineNow(this)) {
+            if (!more) Toast.makeText(this, "YouTube needs an internet connection", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val query = ytQuery ?: feedQuery()
+        val page = if (more) ytNext else null
+        if (!more) ytFeedLanguage = Prefs.musicLanguage
+        ytLoading = true
+        ytProgress.visibility = View.VISIBLE
+        bg.execute {
+            val result = runCatching { YouTubeMusic.searchVideos(query, page) }
+            handler.post {
+                ytLoading = false
+                ytProgress.visibility = View.GONE
+                if (isDestroyed) return@post
+                result.onSuccess { r ->
+                    ytNext = r.next
+                    if (more) videoAdapter.append(r.items) else videoAdapter.set(r.items)
+                }.onFailure {
+                    if (!more) Toast.makeText(this, "YouTube search failed: ${it.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun playVideo(v: Video) {
+        val t = v.track
+        MusicStore.putTracks(listOf(t))
+        if (MusicPlayer.playYouTube(this, "https://www.youtube.com/watch?v=${t.id}", title = t.title, artist = t.artist)) {
+            startActivity(Intent(this, NowPlayingActivity::class.java))
+        } else {
+            Toast.makeText(this, "Can't play this video", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private inner class VideoAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        val items = mutableListOf<Video>()
+
+        fun set(list: List<Video>) {
+            items.clear()
+            items.addAll(list)
+            notifyDataSetChanged()
+        }
+
+        fun append(list: List<Video>) {
+            val known = items.map { it.track.id }.toHashSet()
+            val fresh = list.filter { it.track.id !in known }
+            val start = items.size
+            items.addAll(fresh)
+            notifyItemRangeInserted(start, fresh.size)
+        }
+
+        override fun getItemCount() = items.size
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val v = LayoutInflater.from(parent.context).inflate(R.layout.item_video, parent, false)
+            return object : RecyclerView.ViewHolder(v) {}
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            val item = items[position]
+            val t = item.track
+            val v = holder.itemView
+            val thumb = v.findViewById<ImageView>(R.id.video_thumb)
+            val w = resources.displayMetrics.widthPixels
+            thumb.layoutParams = thumb.layoutParams.apply { height = w * 9 / 16 }
+            thumb.load(t.bigThumbnail) {
+                placeholder(R.color.surface_high)
+                error(R.color.surface_high)
+            }
+            v.findViewById<TextView>(R.id.video_title).text = t.title
+            v.findViewById<TextView>(R.id.video_info).text = item.info
+            v.findViewById<TextView>(R.id.video_duration).apply {
+                text = formatDuration(t.duration)
+                visibility = if (t.duration > 0) View.VISIBLE else View.GONE
+            }
+            v.setOnClickListener { playVideo(item) }
+            v.findViewById<View>(R.id.video_more).setOnClickListener { 
+                MusicStore.putTracks(listOf(t))
+                TrackActions.show(this@MusicActivity, it, t)
+            }
+        }
     }
 
     private fun addCollection() {

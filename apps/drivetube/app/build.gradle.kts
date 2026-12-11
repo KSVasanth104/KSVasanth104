@@ -20,15 +20,31 @@ android {
         applicationId = "com.drivetube.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "3.0"
+    }
+
+    // One fixed key, so new builds install over old ones and Google Drive sign-in
+    // (which is tied to this key's SHA-1) keeps working.
+    // The cloud build keeps one signing key in GitHub's private build cache (never in the repo),
+    // so every new APK installs over the previous one. Local builds use the normal debug key.
+    val sideloadKey = rootProject.file("signing/drivetube.jks")
+    signingConfigs {
+        create("drivetube") {
+            storeFile = sideloadKey
+            storePassword = "drivetube-sideload"
+            keyAlias = "drivetube"
+            keyPassword = "drivetube-sideload"
+        }
     }
 
     buildTypes {
+        debug {
+            if (sideloadKey.exists()) signingConfig = signingConfigs.getByName("drivetube")
+        }
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the APK can be sideloaded straight away.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (sideloadKey.exists()) "drivetube" else "debug")
         }
     }
 
@@ -78,5 +94,6 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil:2.7.0")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("com.github.TeamNewPipe:NewPipeExtractor:$newpipeExtractorVersion")
 }

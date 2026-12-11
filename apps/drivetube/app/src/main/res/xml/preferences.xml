@@ -45,6 +45,42 @@
 
     <PreferenceCategory
         app:iconSpaceReserved="false"
+        app:title="Music">
+
+        <ListPreference
+            app:defaultValue="Tamil"
+            app:entries="@array/language_values"
+            app:entryValues="@array/language_values"
+            app:iconSpaceReserved="false"
+            app:key="music_language"
+            app:title="Music language"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
+        app:title="Google Drive">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:iconSpaceReserved="false"
+            app:key="drive_sync"
+            app:summary="Every song you download is also saved to the \"DriveTube Music\" folder in your Google Drive"
+            app:title="Save downloads to Google Drive" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="drive_upload_all"
+            app:title="Upload all downloaded songs now" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="drive_setup"
+            app:title="Google Drive setup (one time)" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
         app:title="Data saving and offline">
 
         <ListPreference

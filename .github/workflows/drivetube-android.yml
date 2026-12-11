@@ -29,6 +29,27 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # One signing key for every build, so updates install over the top. It lives only in
+      # this repository's private Actions cache, never in the (public) repository itself.
+      - name: Restore signing key
+        uses: actions/cache@v4
+        with:
+          path: apps/drivetube/signing/drivetube.jks
+          key: drivetube-signing-key-v1
+
+      - name: Create signing key (first build only)
+        run: |
+          if [ ! -f signing/drivetube.jks ]; then
+            mkdir -p signing
+            keytool -genkeypair -v -keystore signing/drivetube.jks -alias drivetube \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass drivetube-sideload -keypass drivetube-sideload \
+              -dname "CN=DriveTube, O=DriveTube"
+          fi
+          SHA1=$(keytool -list -v -keystore signing/drivetube.jks -alias drivetube -storepass drivetube-sideload | awk '/SHA1:/ {print $2}')
+          echo "Signing key SHA-1: $SHA1"
+          echo "KEY_SHA1=$SHA1" >> "$GITHUB_ENV"
+
       - name: Find newest NewPipe Extractor release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,7 +77,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk DriveTube.apk
           TAG=drivetube-latest
-          NOTES="Latest DriveTube build ($(date -u +'%Y-%m-%d %H:%M UTC'), commit ${GITHUB_SHA::7}, NewPipe Extractor ${NPE_VERSION}). Download DriveTube.apk on your Android phone and open it to install."
+          NOTES="Latest DriveTube build ($(date -u +'%Y-%m-%d %H:%M UTC'), commit ${GITHUB_SHA::7}, NewPipe Extractor ${NPE_VERSION}). Download DriveTube.apk on your Android phone and open it to install. Signing key SHA-1 (for the Google Drive setup): ${KEY_SHA1}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes "$NOTES"
           else

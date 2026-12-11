@@ -22,6 +22,8 @@ object Prefs {
     const val KEY_NOTIFY_NEW = "notify_new"
     const val KEY_BG_AUDIO = "bg_audio_only"
     const val KEY_VIDEO_QUALITY = "video_quality"
+    const val KEY_LANGUAGE = "music_language"
+    const val KEY_DRIVE_SYNC = "drive_sync"
 
     const val SOURCE_RESUME = "resume"
     const val SOURCE_FAVORITE = "favorite"
@@ -66,6 +68,17 @@ object Prefs {
     val bgAudioOnly: Boolean get() = sp.getBoolean(KEY_BG_AUDIO, true)
     /** auto | large (480p) | medium (360p) | small (240p) | tiny (144p) */
     val videoQuality: String get() = sp.getString(KEY_VIDEO_QUALITY, "medium") ?: "medium"
+
+    /** Language for the automatic collections and the YouTube tab, e.g. "Tamil" ("Any" = no language). */
+    val musicLanguage: String get() = sp.getString(KEY_LANGUAGE, "Tamil") ?: "Tamil"
+
+    var driveSync: Boolean
+        get() = sp.getBoolean(KEY_DRIVE_SYNC, false)
+        set(v) = sp.edit().putBoolean(KEY_DRIVE_SYNC, v).apply()
+
+    var driveFolderId: String?
+        get() = sp.getString("drive_folder_id", null)
+        set(v) = sp.edit().putString("drive_folder_id", v).apply()
 
     var offlineMode: Boolean
         get() = sp.getBoolean(KEY_OFFLINE, false)
