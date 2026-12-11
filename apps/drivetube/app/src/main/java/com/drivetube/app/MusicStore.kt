@@ -160,6 +160,7 @@ object MusicStore {
     private val downloads = LinkedHashMap<String, String>()
     private val drive = LinkedHashMap<String, String>()
     private val removedDefaults = HashSet<String>()
+    private val autoDownloads = HashSet<String>()
     private var appliedLanguage: String? = null
 
     private val listeners = CopyOnWriteArraySet<() -> Unit>()
@@ -352,6 +353,14 @@ object MusicStore {
     fun downloadCount(): Int = synchronized(lock) { downloads.size }
     fun downloadedBytes(): Long = synchronized(lock) { downloads.values.sumOf { File(it).length() } }
 
+    /** Downloaded by the app on its own (played songs, overnight), not by you. */
+    fun isAuto(id: String): Boolean = synchronized(lock) { id in autoDownloads }
+
+    fun setAuto(id: String, on: Boolean) {
+        val changedNow = synchronized(lock) { if (on) autoDownloads.add(id) else autoDownloads.remove(id) }
+        if (changedNow) save()
+    }
+
     fun markDownloaded(id: String, path: String) {
         synchronized(lock) { downloads[id] = path }
         changed()
@@ -422,6 +431,7 @@ object MusicStore {
         o.put("downloads", JSONObject().apply { downloads.forEach { (k, v) -> put(k, v) } })
         o.put("language", appliedLanguage ?: JSONObject.NULL)
         o.put("moodsSeeded", moodsSeeded)
+        o.put("autoDownloads", JSONArray(autoDownloads.toList()))
         o.put("defaultsVersion", defaultsVersion)
         o.put("removedDefaults", JSONArray(removedDefaults.toList()))
         o.put("drive", JSONObject().apply { drive.forEach { (k, v) -> put(k, v) } })
@@ -461,6 +471,7 @@ object MusicStore {
                 }
             }
             moodsSeeded = o.optBoolean("moodsSeeded")
+            autoDownloads.addAll(o.optJSONArray("autoDownloads").strings())
             defaultsVersion = o.optInt("defaultsVersion")
             appliedLanguage = if (o.isNull("language")) null else o.optString("language")
             removedDefaults.addAll(o.optJSONArray("removedDefaults").strings())

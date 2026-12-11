@@ -34,6 +34,13 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
   Videos play at **360p** by default. Both can be changed in Settings.
 - Cover images use the small thumbnails.
 
+## Overnight
+While the phone charges on Wi-Fi and isn't in use (in practice, at night), DriveTube:
+refreshes every collection, downloads tomorrow's music (liked songs, For you, New, Trending and
+your genres, within the space you allow: 2 GB by default), backs up to Google Drive, removes songs
+it saved by itself that you haven't played for 30 days (they stay in Drive), and checks for an app
+update. Settings › Overnight; *Run it now* does it immediately on Wi-Fi.
+
 ## Weak signal
 - The player buffers up to **10 minutes** ahead (only ~4 MB in data-saver quality), so music keeps
   playing through tunnels and dead spots, and the next song is fetched before the current one ends.

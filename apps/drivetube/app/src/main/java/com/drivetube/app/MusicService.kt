@@ -233,7 +233,7 @@ class MusicService : MediaSessionService() {
             val now = player.currentMediaItem ?: return@postDelayed
             val t = TrackItems.toTrack(now)
             if (Prefs.autoSavePlayed && t.id == id && player.isPlaying && t.id.length == 11) {
-                Downloads.enqueue(this, MusicStore.track(t.id) ?: t)
+                Downloads.enqueue(this, MusicStore.track(t.id) ?: t, auto = true)
             }
         }, 30_000)
     }

@@ -88,6 +88,39 @@
 
     <PreferenceCategory
         app:iconSpaceReserved="false"
+        app:title="Overnight (Wi-Fi and charging)">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="night_prep"
+            app:summary="While the phone charges on Wi-Fi: updates your music, downloads tomorrow's songs (For you, New, Trending, your genres, liked), backs up to Google Drive and checks for app updates"
+            app:title="Get my music ready overnight" />
+
+        <ListPreference
+            app:defaultValue="2048"
+            app:entries="@array/night_limit_entries"
+            app:entryValues="@array/night_limit_values"
+            app:iconSpaceReserved="false"
+            app:key="night_limit"
+            app:title="Space for music on the phone"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="auto_cleanup"
+            app:summary="Removes songs the app saved by itself that you haven't played for 30 days. Liked songs and songs you downloaded stay. With Google Drive on, only songs already in Drive are removed."
+            app:title="Free up space automatically" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="night_run"
+            app:title="Run it now" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
         app:title="Data saving and offline">
 
         <ListPreference

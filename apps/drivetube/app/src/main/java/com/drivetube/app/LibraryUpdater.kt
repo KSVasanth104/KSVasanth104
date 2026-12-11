@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
 /** Keeps the auto-updating collections (New releases, decades, …) fresh. */
 object LibraryUpdater {
     const val CHANNEL_ID = "library"
+    const val MAX_OFFLINE = 60
     private const val PERIODIC = "library_update"
 
     @Volatile
@@ -53,6 +54,52 @@ object LibraryUpdater {
         MusicStore.collections().filter { it.smart && it.updatedAt == 0L }.forEach { refreshNow(ctx, it.id) }
     }
 
+    /** Refreshes the auto-updating collections; returns (collection name, new songs). Blocking. */
+    fun updateCollections(ctx: Context, only: String?, stopped: () -> Boolean = { false }): List<Pair<String, Int>> {
+        val report = mutableListOf<Pair<String, Int>>()
+        running = true
+        MusicStore.notifyChanged()
+        try {
+            for (c in MusicStore.collections()) {
+                if (stopped()) break
+                val query = c.query ?: continue
+                if (!c.smart || (only != null && c.id != only)) continue
+                try {
+                    val tracks = if (query == MusicStore.FOR_YOU_QUERY) Recommender.forYou()
+                    else Recommender.collection(MusicStore.searchText(query), c.trackIds)
+                    if (tracks.isEmpty()) continue
+                    val fresh = MusicStore.updateCollection(c.id, tracks)
+                    if (fresh.isNotEmpty()) report += c.name to fresh.size
+                    if (c.keepOffline) Downloads.enqueueAll(ctx, tracks.take(MAX_OFFLINE), auto = true)
+                } catch (e: Exception) {
+                    Log.w("UpdateWorker", "Could not update ${c.name}", e)
+                }
+            }
+        } finally {
+            running = false
+            MusicStore.notifyChanged()
+        }
+        return report
+    }
+
+    fun notifyNew(ctx: Context, report: List<Pair<String, Int>>) {
+        val total = report.sumOf { it.second }
+        val text = report.joinToString(" · ") { (name, n) -> "$n new in $name" }
+        val pi = PendingIntent.getActivity(
+            ctx, 3, Intent(ctx, MusicActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(ctx, LibraryUpdater.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_music_note)
+            .setContentTitle("$total new songs in your library")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        ctx.getSystemService(NotificationManager::class.java).notify(77, n)
+    }
+
     private fun networkConstraints(wifiOnly: Boolean) = Constraints.Builder()
         .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
         .build()
@@ -62,53 +109,11 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
 
     override fun doWork(): Result {
         val only = inputData.getString("id")
-        val report = mutableListOf<Pair<String, Int>>()
-        LibraryUpdater.running = true
-        MusicStore.notifyChanged()
-        try {
-            for (c in MusicStore.collections()) {
-                if (isStopped) break
-                val query = c.query ?: continue
-                if (!c.smart || (only != null && c.id != only)) continue
-                try {
-                    val tracks = if (query == MusicStore.FOR_YOU_QUERY) Recommender.forYou()
-                    else Recommender.collection(MusicStore.searchText(query), c.trackIds)
-                    if (tracks.isEmpty()) continue
-                    val fresh = MusicStore.updateCollection(c.id, tracks)
-                    if (fresh.isNotEmpty()) report += c.name to fresh.size
-                    if (c.keepOffline) Downloads.enqueueAll(applicationContext, tracks.take(MAX_OFFLINE))
-                } catch (e: Exception) {
-                    Log.w("UpdateWorker", "Could not update ${c.name}", e)
-                }
-            }
-        } finally {
-            LibraryUpdater.running = false
-            MusicStore.notifyChanged()
-        }
-        if (report.isNotEmpty() && Prefs.notifyNew && only == null) notifyNew(report)
+        val report = LibraryUpdater.updateCollections(applicationContext, only) { isStopped }
+        if (report.isNotEmpty() && Prefs.notifyNew && only == null) LibraryUpdater.notifyNew(applicationContext, report)
         if (only == null) AppUpdate.checkInBackground(applicationContext)
         return Result.success()
     }
 
-    private fun notifyNew(report: List<Pair<String, Int>>) {
-        val total = report.sumOf { it.second }
-        val text = report.joinToString(" · ") { (name, n) -> "$n new in $name" }
-        val pi = PendingIntent.getActivity(
-            applicationContext, 3, Intent(applicationContext, MusicActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = NotificationCompat.Builder(applicationContext, LibraryUpdater.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_music_note)
-            .setContentTitle("$total new songs in your library")
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .build()
-        applicationContext.getSystemService(NotificationManager::class.java).notify(77, n)
-    }
 
-    companion object {
-        private const val MAX_OFFLINE = 60
-    }
 }

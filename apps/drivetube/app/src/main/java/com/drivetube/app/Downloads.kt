@@ -23,7 +23,9 @@ object Downloads {
 
     fun isPending(id: String) = id in pending
 
-    fun enqueue(ctx: Context, track: Track) {
+    /** [auto]: saved by the app on its own (may be cleaned up later), not by you. */
+    fun enqueue(ctx: Context, track: Track, auto: Boolean = false) {
+        if (!auto) MusicStore.setAuto(track.id, false) // you asked for it: keep it
         if (MusicStore.downloadPath(track.id) != null || track.id in pending) return
         MusicStore.putTracks(listOf(track))
         pending.add(track.id)
@@ -32,7 +34,7 @@ object Downloads {
             .setRequiresStorageNotLow(true)
             .build()
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()
-            .setInputData(workDataOf("id" to track.id))
+            .setInputData(workDataOf("id" to track.id, "auto" to auto))
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .addTag("download")
@@ -41,7 +43,7 @@ object Downloads {
         MusicStore.notifyChanged()
     }
 
-    fun enqueueAll(ctx: Context, tracks: List<Track>) = tracks.forEach { enqueue(ctx, it) }
+    fun enqueueAll(ctx: Context, tracks: List<Track>, auto: Boolean = false) = tracks.forEach { enqueue(ctx, it, auto) }
 
     fun remove(ctx: Context, id: String) {
         WorkManager.getInstance(ctx).cancelUniqueWork("dl_$id")
@@ -81,6 +83,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
             if (!tmp.renameTo(out)) throw IOException("Could not save $id")
             saveThumbnail(id)
             MusicStore.markDownloaded(id, out.absolutePath)
+            if (inputData.getBoolean("auto", false)) MusicStore.setAuto(id, true)
             Downloads.finished(id)
             DriveSync.enqueue(applicationContext, id)
             Result.success()

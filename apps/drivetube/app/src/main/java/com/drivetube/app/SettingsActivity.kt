@@ -161,6 +161,17 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            findPreference<Preference>("night_prep")?.setOnPreferenceChangeListener { _, _ ->
+                view?.post { context?.let { NightPrep.schedule(it) } }
+                true
+            }
+
+            findPreference<Preference>("night_run")?.setOnPreferenceClickListener {
+                NightPrep.runNow(requireContext())
+                Toast.makeText(requireContext(), "Getting your music ready (on Wi-Fi)…", Toast.LENGTH_SHORT).show()
+                true
+            }
+
             findPreference<Preference>("app_update")?.setOnPreferenceClickListener { pref ->
                 val ctx = requireContext().applicationContext
                 pref.summary = "Checking…"
@@ -257,6 +268,8 @@ class SettingsActivity : AppCompatActivity() {
                 "${MusicStore.downloadCount()} songs · " +
                     android.text.format.Formatter.formatShortFileSize(ctx, MusicStore.downloadedBytes()) + " · tap to manage"
             findPreference<androidx.preference.SwitchPreferenceCompat>(Prefs.KEY_OFFLINE)?.isChecked = Prefs.offlineMode
+            findPreference<Preference>("night_run")?.summary = Prefs.nightSummary
+                ?: "Hasn't run yet. It runs by itself at night; tap to run it now on Wi-Fi."
             findPreference<Preference>("app_update")?.summary =
                 "Version ${AppUpdate.installedName(ctx)}. Checks automatically twice a day; tap to check now."
             findPreference<Preference>("drive_upload_all")?.summary =

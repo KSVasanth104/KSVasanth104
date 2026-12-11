@@ -3,6 +3,18 @@
     <string name="library">Library</string>
     <string name="settings">Settings</string>
     <string name="url_hint">Search YouTube or type a web address</string>
+    <string-array name="night_limit_entries">
+        <item>1 GB (about 250 songs)</item>
+        <item>2 GB (about 500 songs)</item>
+        <item>4 GB (about 1,000 songs)</item>
+        <item>8 GB (about 2,000 songs)</item>
+    </string-array>
+    <string-array name="night_limit_values">
+        <item>1024</item>
+        <item>2048</item>
+        <item>4096</item>
+        <item>8192</item>
+    </string-array>
     <string-array name="language_values">
         <item>Tamil</item>
         <item>Hindi</item>

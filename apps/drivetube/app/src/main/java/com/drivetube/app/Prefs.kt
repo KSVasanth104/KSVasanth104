@@ -81,6 +81,15 @@ object Prefs {
     /** When the queue runs out, keep playing similar songs. */
     val endlessPlay: Boolean get() = sp.getBoolean(KEY_ENDLESS, true)
 
+    /** Overnight on Wi-Fi + charging: refresh, download tomorrow's music, back up, clean up. */
+    val nightPrep: Boolean get() = sp.getBoolean("night_prep", true)
+    val nightLimitMb: Int get() = sp.getString("night_limit", "2048")?.toIntOrNull() ?: 2048
+    val autoCleanup: Boolean get() = sp.getBoolean("auto_cleanup", true)
+
+    var nightSummary: String?
+        get() = sp.getString("night_summary", null)
+        set(v) = sp.edit().putString("night_summary", v).apply()
+
     var lastUpdateCheck: Long
         get() = sp.getLong("last_update_check", 0)
         set(v) = sp.edit().putLong("last_update_check", v).apply()

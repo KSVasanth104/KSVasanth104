@@ -17,6 +17,7 @@ class DriveTubeApp : Application() {
         createChannels()
         PlayerBridge.addListener(StateRecorder::onState)
         LibraryUpdater.schedule(this)
+        NightPrep.schedule(this)
     }
 
     private fun createChannels() {
