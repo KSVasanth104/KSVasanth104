@@ -70,7 +70,7 @@ object MusicStore {
     private var moodsSeeded = false
 
     /** Raise when the built-in collections' searches change, so existing libraries pick them up. */
-    private const val DEFAULTS_VERSION = 2
+    private const val DEFAULTS_VERSION = 3
     private var defaultsVersion = 0
 
     private fun moodCollection(m: Mood, language: String): MusicCollection {
@@ -121,7 +121,10 @@ object MusicStore {
             "$q independent album songs $YEAR",
             "$q viral songs $YEAR",
         )
-        if (q == "tamil") parts += "vijay tv show songs $YEAR"
+        if (q == "tamil") {
+            parts += "i pop star vijay tv songs"
+            parts += "vijay tv show songs $YEAR"
+        }
         return parts.joinToString(" | ")
     }
 
