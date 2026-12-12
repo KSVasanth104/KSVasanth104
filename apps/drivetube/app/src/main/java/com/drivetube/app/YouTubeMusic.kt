@@ -22,6 +22,7 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamType
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -165,7 +166,16 @@ object YouTubeMusic {
         search(query, "music_songs").filterIsInstance<StreamInfoItem>().mapNotNull(::toTrack)
 
     /** YouTube video search (all videos, not just YouTube Music), page by page. */
-    fun searchVideos(query: String, page: Page? = null): VideoPage {
+    /** Videos that are live streams (news channels and the like): played through HLS, never cached. */
+    val liveIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    fun isLive(id: String) = id in liveIds
+
+    /** The live stream's HLS address. */
+    fun liveUrl(id: String): String =
+        streamInfo(id).hlsUrl?.takeIf { it.isNotBlank() } ?: throw IOException("$id is not live")
+
+    fun searchVideos(query: String, page: Page? = null, includeLive: Boolean = false): VideoPage {
         val handler = yt.searchQHFactory.fromQuery(query, listOf("videos"), "")
         val items: List<InfoItem>
         val next: Page?
@@ -179,7 +189,11 @@ object YouTubeMusic {
             next = more.nextPage
         }
         val videos = items.filterIsInstance<StreamInfoItem>()
-            .filter { it.duration > 0 } // skip live streams
+            .filter { v ->
+                val live = v.streamType == StreamType.LIVE_STREAM || v.streamType == StreamType.AUDIO_LIVE_STREAM
+                if (live && includeLive) MediaUrls.videoId(v.url)?.let { liveIds.add(it) }
+                v.duration > 0 || (live && includeLive)
+            }
             .mapNotNull { v -> toTrack(v)?.let { Video(it, videoInfo(v)) } }
         return VideoPage(videos, if (Page.isValid(next)) next else null)
     }

@@ -66,8 +66,20 @@ object MusicCache {
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
+    /** Live streams: address looked up each time, never cached. */
+    private val live: DataSource.Factory by lazy {
+        ResolvingDataSource.Factory(local) { spec ->
+            if (spec.uri.scheme != "ytlive") spec
+            else {
+                val id = spec.uri.lastPathSegment ?: throw IOException("Bad live URI ${spec.uri}")
+                if (Prefs.offlineMode) throw IOException("Offline mode")
+                spec.buildUpon().setUri(Uri.parse(YouTubeMusic.liveUrl(id))).build()
+            }
+        }
+    }
+
     fun dataSourceFactory(): DataSource.Factory =
-        DataSource.Factory { RoutingDataSource(local.createDataSource(), remote.createDataSource()) }
+        DataSource.Factory { RoutingDataSource(local.createDataSource(), remote.createDataSource(), live.createDataSource()) }
 
     private const val QUALITY_KEY = "dt-quality"
 
@@ -94,7 +106,7 @@ object MusicCache {
      * without signal later (tunnels, villages, basements).
      */
     fun prefetch(ids: List<String>) {
-        ids.filter { !availableOffline(it) && prefetching.add(it) }.forEach { id ->
+        ids.filter { !YouTubeMusic.isLive(it) && !availableOffline(it) && prefetching.add(it) }.forEach { id ->
             prefetcher.execute {
                 try {
                     if (!Prefs.offlineMode && Net.isOnline(app) && !Net.isWeak(app)) {
@@ -110,16 +122,25 @@ object MusicCache {
     }
 
     /** Local files go straight to disk; YouTube tracks go through the cache. */
-    private class RoutingDataSource(private val local: DataSource, private val remote: DataSource) : DataSource {
+    private class RoutingDataSource(
+        private val local: DataSource,
+        private val remote: DataSource,
+        private val live: DataSource,
+    ) : DataSource {
         private var current: DataSource? = null
 
         override fun addTransferListener(transferListener: TransferListener) {
             local.addTransferListener(transferListener)
             remote.addTransferListener(transferListener)
+            live.addTransferListener(transferListener)
         }
 
         override fun open(dataSpec: DataSpec): Long {
-            val ds = if (dataSpec.uri.scheme == "yt") remote else local
+            val ds = when (dataSpec.uri.scheme) {
+                "yt" -> remote
+                "ytlive" -> live
+                else -> local
+            }
             current = ds
             return ds.open(dataSpec)
         }
@@ -144,6 +165,17 @@ object MusicCache {
 /** Converts between library tracks and player items. */
 object TrackItems {
     fun build(t: Track): MediaItem {
+        if (YouTubeMusic.isLive(t.id)) {
+            return MediaItem.Builder()
+                .setMediaId(t.id)
+                .setUri(Uri.parse("ytlive://track/${t.id}"))
+                .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+                .setMediaMetadata(
+                    MediaMetadata.Builder().setTitle(t.title.ifBlank { "Live" }).setArtist(t.artist + " · LIVE")
+                        .setArtworkUri(Uri.parse(t.bigThumbnail)).setIsPlayable(true).setIsBrowsable(false).build()
+                )
+                .build()
+        }
         val local = MusicStore.downloadPath(t.id)
         val thumbFile = File(MusicStore.dir, "${t.id}.jpg")
         val art = if (thumbFile.exists()) Uri.fromFile(thumbFile) else Uri.parse(t.bigThumbnail)

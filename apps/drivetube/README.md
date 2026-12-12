@@ -98,6 +98,9 @@ then **Test it now**.
   "play gym songs on DriveTube", "play Anirudh songs on DriveTube", "play trending songs on
   DriveTube", "shuffle everything on DriveTube" or "play Vaathi Coming video on DriveTube". Songs,
   artists, films, genres, collections and YouTube videos (as audio) all work.
+- Talk works too, from YouTube as audio: "play Tamil news" (today's latest bulletins), "play Tamil
+  news live" (a live news channel, audio only, roughly 1–2 MB a minute), podcasts, interviews,
+  speeches, debates, comedy, stories, devotional talks, cricket commentary.
 - Because DriveTube isn't from the Play Store, turn on Android Auto's **Unknown sources** once:
   Android Auto settings › tap *Version* 10 times › ⋮ › *Developer settings* › *Unknown sources*.
 - In the app, the **microphone** on Home understands the same requests, plus "next", "pause",

@@ -68,6 +68,11 @@ class MusicService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        // Live streams come with video: skip the picture and take the smallest stream (saves data).
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+            .setForceLowestBitrate(true)
+            .build()
 
         player.addListener(object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
@@ -224,7 +229,7 @@ class MusicService : MediaLibraryService() {
         autoSave.postDelayed({
             val now = player.currentMediaItem ?: return@postDelayed
             val t = TrackItems.toTrack(now)
-            if (Prefs.autoSavePlayed && t.id == id && player.isPlaying && t.id.length == 11) {
+            if (Prefs.autoSavePlayed && t.id == id && player.isPlaying && t.id.length == 11 && !YouTubeMusic.isLive(t.id)) {
                 Downloads.enqueue(this, MusicStore.track(t.id) ?: t, auto = true)
             }
         }, 30_000)

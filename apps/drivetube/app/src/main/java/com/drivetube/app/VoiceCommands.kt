@@ -55,6 +55,14 @@ object VoiceCommands {
         Regex("\\b(indie|independent|album)\\b") to "indie",
     )
 
+    /** Talk, not music: goes to YouTube videos (played as audio). */
+    private val spoken = Regex(
+        "\\b(news|headlines|bulletin|podcast|podcasts|interview|interviews|speech|speeches|debate|talk show|" +
+            "comedy|stand ?up|story|stories|kathai|kadhai|audiobook|audio book|sermon|pravachanam|discourse|" +
+            "commentary|cricket|match|live|documentary|lecture|class|explained)\\b"
+    )
+    private val liveWord = Regex("\\b(live|now live|live stream)\\b")
+
     private val everything = Regex("\\b(everything|anything|something|all|shuffle|random|surprise me|any)\\b")
     private val videoWords = Regex("\\b(video|videos|youtube|you tube)\\b")
 
@@ -107,6 +115,9 @@ object VoiceCommands {
 
         if (offline) return offlineMatch(q)
 
+        // "Tamil news", "Tamil news live", "Sadhguru speech", "comedy": YouTube videos as audio.
+        if (spoken.containsMatchIn(q)) spokenContent(q)?.let { return it }
+
         // "Vaathi Coming video", "play X on YouTube": a YouTube video as audio, then similar ones.
         if (videoWords.containsMatchIn(q)) {
             val search = rest(q, videoWords).ifBlank { q }
@@ -124,6 +135,30 @@ object VoiceCommands {
         val videos = runCatching { YouTubeMusic.searchVideos(search).items.map { it.track } }.getOrDefault(emptyList())
         if (videos.isNotEmpty()) return Result(videos.first().title, videos)
         return null
+    }
+
+    private fun spokenContent(q: String): Result? {
+        val wantLive = liveWord.containsMatchIn(q)
+        var search = q.replace(Regex("\\b(play|please|put on|start|on drive ?tube|drive ?tube|can you|could you|on youtube|youtube)\\b"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+        val isNews = Regex("\\b(news|headlines|bulletin)\\b").containsMatchIn(q)
+        if (isNews && !wantLive && !Regex("\\b(today|latest|now)\\b").containsMatchIn(search)) search += " today"
+        if (Regex("\\b(tamil|hindi|telugu|malayalam|kannada|english)\\b").containsMatchIn(search).not()) {
+            Prefs.musicLanguage.takeUnless { it == "Any" }?.let { search = "${it.lowercase()} $search" }
+        }
+        val found = runCatching { YouTubeMusic.searchVideos(search, includeLive = wantLive).items.map { it.track } }
+            .getOrDefault(emptyList())
+        if (found.isEmpty()) return null
+        val list = if (wantLive) {
+            val lives = found.filter { YouTubeMusic.isLive(it.id) }
+            (lives.ifEmpty { found }).take(8)
+        } else {
+            found.filterNot { YouTubeMusic.isLive(it.id) }.take(12)
+        }
+        if (list.isEmpty()) return null
+        val first = list.first()
+        val label = (if (YouTubeMusic.isLive(first.id)) "LIVE: " else "YouTube: ") + first.title
+        return Result(label, list)
     }
 
     /** No connection: look through songs on the phone. */
