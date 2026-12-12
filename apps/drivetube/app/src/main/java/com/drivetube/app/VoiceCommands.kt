@@ -62,6 +62,12 @@ object VoiceCommands {
             "commentary|cricket|match|live|documentary|lecture|class|explained|seithigal|seithikal|seithi|seydhigal)\\b|" +
             "செய்திகள்|செய்தி"
     )
+    /** A topic to learn about, not a song: "Airbus vs Boeing", "women's struggle", "how a turbo works". */
+    private val topic = Regex(
+        "\\b(vs|versus|how|why|explained|explainer|explain|review|comparison|compare|compared|difference|documentary|" +
+            "history|analysis|facts|tutorial|struggle|struggles|biography|podcast|podcasts|interview|interviews|" +
+            "lecture|debate|discussion|case study|truth|secret|secrets|mystery|crisis|economy|science)\\b"
+    )
     private val liveWord = Regex("\\b(live|now live|live stream)\\b")
 
     private val everything = Regex("\\b(everything|anything|something|all|shuffle|random|surprise me|any)\\b")
@@ -119,6 +125,9 @@ object VoiceCommands {
         // "Tamil news", "Tamil news live", "Sadhguru speech", "comedy": YouTube videos as audio.
         if (spoken.containsMatchIn(q)) spokenContent(q)?.let { return it }
 
+        // "Airbus vs Boeing", "women's struggle": the best YouTube video on it, as audio.
+        if (topic.containsMatchIn(q)) topVideos(q)?.let { return it }
+
         // "Vaathi Coming video", "play X on YouTube": a YouTube video as audio, then similar ones.
         if (videoWords.containsMatchIn(q)) {
             val search = rest(q, videoWords).ifBlank { q }
@@ -132,10 +141,35 @@ object VoiceCommands {
         // Anything else: a song, artist, album or film. Top match first, then the other results.
         val search = q.replace(Regex("\\b(play|please|on drive ?tube|drive ?tube|can you|could you)\\b"), " ").trim()
         val songs = runCatching { YouTubeMusic.searchSongs(search) }.getOrDefault(emptyList())
+        // Only when the song really is what was asked for (its name or singer has the words said):
+        // otherwise it's a topic, and a YouTube video fits better than an unrelated song.
+        if (songs.isNotEmpty() && matches(search, songs.first())) return Result(songs.first().title, songs)
+        topVideos(q)?.let { return it }
         if (songs.isNotEmpty()) return Result(songs.first().title, songs)
         val videos = runCatching { YouTubeMusic.searchVideos(search).items.map { it.track } }.getOrDefault(emptyList())
         if (videos.isNotEmpty()) return Result(videos.first().title, videos)
         return null
+    }
+
+    private val small = setOf("the", "and", "for", "with", "from", "about", "your", "you", "our", "this", "that", "what", "on", "of", "in")
+
+    /** At least half of the words said appear in the song's name or singer. */
+    private fun matches(query: String, t: Track): Boolean {
+        val words = query.replace("'", "").split(" ").filter { it.length >= 3 && it !in small }
+        if (words.isEmpty()) return true
+        val text = normalize(t.title + " " + t.artist).replace("'", "")
+        val hits = words.count { w -> text.contains(w.removeSuffix("s")) }
+        return hits * 2 >= words.size
+    }
+
+    /** YouTube videos (not YouTube Music) for a topic, best first. */
+    private fun topVideos(q: String): Result? {
+        val search = q.replace(Regex("\\b(play|please|put on|start|on drive ?tube|drive ?tube|can you|could you|on youtube|youtube|video|videos)\\b"), " ")
+            .replace(Regex("\\s+"), " ").trim().ifEmpty { return null }
+        val found = runCatching { YouTubeMusic.searchVideos(search).items.map { it.track } }.getOrDefault(emptyList())
+            .filterNot { YouTubeMusic.isLive(it.id) }.take(12)
+        if (found.isEmpty()) return null
+        return Result("YouTube: ${found.first().title}", found)
     }
 
     private fun spokenContent(q: String): Result? {
@@ -144,7 +178,7 @@ object VoiceCommands {
             .replace(Regex("\\s+"), " ").trim()
         val isNews = Regex("\\b(news|headlines|bulletin|seithigal|seithikal|seithi|seydhigal)\\b|செய்தி").containsMatchIn(q)
         if (isNews && !wantLive && !Regex("\\b(today|latest|now)\\b").containsMatchIn(search)) search += " today"
-        if (Regex("\\b(tamil|hindi|telugu|malayalam|kannada|english)\\b").containsMatchIn(search).not()) {
+        if (isNews && Regex("\\b(tamil|hindi|telugu|malayalam|kannada|english)\\b").containsMatchIn(search).not()) {
             Prefs.musicLanguage.takeUnless { it == "Any" }?.let { search = "${it.lowercase()} $search" }
         }
         val found = runCatching { YouTubeMusic.searchVideos(search, includeLive = wantLive).items.map { it.track } }

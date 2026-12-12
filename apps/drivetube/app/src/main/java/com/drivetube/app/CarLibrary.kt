@@ -248,7 +248,10 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     ): ListenableFuture<MediaItemsWithStartPosition> {
         val single = mediaItems.singleOrNull()
         val query = single?.requestMetadata?.searchQuery
-        if (query != null) VoiceLog.add("Car asked: \"$query\" (from ${controller.packageName})")
+        if (query != null) {
+            val extras = single?.requestMetadata?.extras?.let { b -> b.keySet().joinToString { k -> "$k=${b.get(k)}" } }
+            VoiceLog.add("Car asked: \"$query\" (from ${controller.packageName})" + (extras?.let { " [$it]" } ?: ""))
+        }
         else if (single?.mediaId == TALK) VoiceLog.add("Car screen: Talk with Gemini tapped")
         // "Let's talk on DriveTube", or a question: Talk with Gemini, listening on the phone.
         if (single != null && query != null && Gemini.isQuestion(query)) {
