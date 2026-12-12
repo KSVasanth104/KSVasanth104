@@ -8,7 +8,6 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.cache.CacheDataSource
@@ -17,6 +16,8 @@ import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.ContentMetadataMutations
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import java.util.concurrent.TimeUnit
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -40,6 +41,38 @@ object MusicCache {
             LeastRecentlyUsedCacheEvictor(400L * 1024 * 1024),
             StandaloneDatabaseProvider(app),
         )
+        dropLowQualityOnce()
+    }
+
+    /**
+     * Songs cached by older versions in data-saver quality could be as low as 30 kbps. Forget them
+     * once, so they stream again in the better quality.
+     */
+    private fun dropLowQualityOnce() {
+        val sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(app)
+        if (sp.getBoolean("cache_quality_v2", false)) return
+        sp.edit().putBoolean("cache_quality_v2", true).apply()
+        Thread {
+            runCatching {
+                cache.keys.toList().forEach { key ->
+                    val q = runCatching { cache.getContentMetadata(key).get(QUALITY_KEY, null as String?) }.getOrNull()
+                    if (q == Quality.SAVER.name) runCatching { cache.removeResource(key) }
+                }
+            }
+        }.start()
+    }
+
+    /**
+     * One shared connection pool. Short timeouts: when the signal comes back, a dead connection is
+     * dropped within seconds and a fresh one takes over, instead of hanging for half a minute.
+     */
+    private val http: OkHttpDataSource.Factory by lazy {
+        OkHttpDataSource.Factory(
+            Net.client.newBuilder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(10, TimeUnit.SECONDS)
+                .build()
+        )
     }
 
     fun isCached(id: String): Boolean = try {
@@ -51,18 +84,15 @@ object MusicCache {
 
     fun availableOffline(id: String): Boolean = MusicStore.downloadPath(id) != null || isCached(id)
 
-    private val local: DataSource.Factory by lazy {
-        val http = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(20_000)
-        DefaultDataSource.Factory(app, http)
-    }
+    private val local: DataSource.Factory by lazy { DefaultDataSource.Factory(app, http) }
+
+    /** YouTube audio, fetched in 1 MB pieces (see [ChunkedDataSource]). */
+    private val chunked = DataSource.Factory { ChunkedDataSource(http.createDataSource()) }
 
     private val remote: CacheDataSource.Factory by lazy {
         CacheDataSource.Factory()
             .setCache(cache)
-            .setUpstreamDataSourceFactory(ResolvingDataSource.Factory(local) { spec -> resolve(spec) })
+            .setUpstreamDataSourceFactory(ResolvingDataSource.Factory(chunked) { spec -> resolve(spec) })
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 

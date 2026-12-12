@@ -41,9 +41,9 @@
         <item>everything</item>
     </string-array>
     <string-array name="audio_quality_entries">
-        <item>Auto: data saver on mobile data, normal on Wi-Fi</item>
-        <item>Data saver (~50 kbps, about 1.5 MB per song)</item>
-        <item>Normal (~128 kbps)</item>
+        <item>Auto: best on Wi-Fi, normal on mobile data, data saver only on a weak signal</item>
+        <item>Data saver (~64 kbps, about 2 MB per song)</item>
+        <item>Normal (~128–160 kbps, about 4 MB per song)</item>
         <item>High (best available)</item>
     </string-array>
     <string-array name="audio_quality_values">

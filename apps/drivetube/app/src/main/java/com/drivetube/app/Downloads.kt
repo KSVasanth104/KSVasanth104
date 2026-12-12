@@ -30,7 +30,8 @@ object Downloads {
         MusicStore.putTracks(listOf(track))
         pending.add(track.id)
         val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (Prefs.wifiOnlyDownloads) NetworkType.UNMETERED else NetworkType.CONNECTED)
+            // Songs saved automatically while you listen wait for Wi-Fi, so they never slow down the music.
+            .setRequiredNetworkType(if (auto || Prefs.wifiOnlyDownloads) NetworkType.UNMETERED else NetworkType.CONNECTED)
             .setRequiresStorageNotLow(true)
             .build()
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()

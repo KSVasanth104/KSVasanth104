@@ -28,8 +28,9 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
   Bluetooth/headphones disconnect.
 
 ## Uses less data
-- Music always streams **audio only**. On mobile data it uses the **data-saver** stream
-  (~50 kbps, about 1.5 MB per song) automatically; on Wi-Fi it uses normal quality (~128 kbps).
+- Music always streams **audio only**. In *Auto* quality it uses the **best** stream on Wi-Fi, **normal**
+  quality (~128–160 kbps, about 1 MB a minute) on mobile data, and the **data-saver** stream (~64 kbps)
+  only while the signal is weak. The muffled ~30 kbps streams YouTube also offers are never used.
 - Songs you've played are **cached** (400 MB), so replaying them costs no data.
 - **Browser:** when you leave the app or the screen turns off during a YouTube video, it continues
   as **audio only** (about 10× less data) and switches back to the video when you return.
@@ -46,9 +47,13 @@ update. Settings › Overnight; *Run it now* does it immediately on Wi-Fi.
 ## Weak signal
 - The player buffers up to **10 minutes** ahead (only ~4 MB in data-saver quality), so music keeps
   playing through tunnels and dead spots, and the next song is fetched before the current one ends.
-- On Wi-Fi or a good connection, the next 5 songs (1 on mobile data) are fetched completely into the
-  cache, ready for places without signal.
+- On Wi-Fi, once the current song is fully loaded, the next 5 songs are fetched completely into the
+  cache, ready for places without signal. Songs DriveTube saves by itself wait for Wi-Fi.
+- Songs stream in 1 MB pieces (YouTube slows one long download to playback speed), so the buffer fills
+  in seconds instead of keeping just ahead of the music.
 - When the measured speed is low, it switches to the data-saver stream automatically, even on Wi-Fi.
+- If a song is stuck loading for 10 seconds, it reconnects by itself; an expired YouTube link is
+  replaced with a fresh one and the song continues from the same spot.
 - Signal drops: it retries the song a few times; with no connection it jumps to the next song that's
   on the phone, and continues the streamed song by itself when the signal returns.
 - Browser videos drop to 144p while the signal is weak and go back up when it recovers; YouTube tab

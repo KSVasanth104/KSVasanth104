@@ -15,7 +15,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaLibraryService
@@ -41,6 +43,8 @@ class MusicService : MediaLibraryService() {
     // Weak signal handling.
     private var retries = 0
     private var waitingForSignal = false
+    private var refreshedLinkFor: String? = null
+    private var nudges = 0
     private var netCallback: ConnectivityManager.NetworkCallback? = null
 
     override fun onCreate() {
@@ -49,14 +53,14 @@ class MusicService : MediaLibraryService() {
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(MusicCache.dataSourceFactory())
                     // Keep retrying through short signal drops instead of giving up.
-                    .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+                    .setLoadErrorHandlingPolicy(RetryPolicy())
             )
             // Audio is small, so buffer far ahead: up to 10 minutes (~4 MB in data-saver quality).
             // When the signal drops, music keeps playing from the buffer, and the next song is
             // fetched before the current one ends.
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(120_000, 600_000, 1_500, 3_000)
+                    .setBufferDurationsMs(120_000, 600_000, 1_500, 2_000)
                     .setTargetBufferBytes(64 * 1024 * 1024)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
@@ -78,7 +82,17 @@ class MusicService : MediaLibraryService() {
             override fun onPlayerError(error: PlaybackException) {
                 val id = player.currentMediaItem?.mediaId
                 id?.let { YouTubeMusic.forget(it) }
-                if (error.errorCode in 2000..2999 && id != null && !MusicCache.availableOffline(id)) {
+                // YouTube refused the link (it expired or changed): get a fresh one once, from where
+                // the song was. Before, this was mistaken for lost signal and the song stayed stuck.
+                val refused = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+                if (refused && id != null && refreshedLinkFor != id && Net.isOnline(this@MusicService)) {
+                    refreshedLinkFor = id
+                    main.postDelayed({ player.prepare(); player.play() }, 500)
+                    return
+                }
+                if (!refused && error.errorCode in 2000..2999 && id != null && !MusicCache.availableOffline(id)) {
                     // Signal trouble. Try again a few times while there is some connection...
                     if (Net.isOnline(this@MusicService) && !Prefs.offlineMode && retries < 3) {
                         retries++
@@ -94,6 +108,7 @@ class MusicService : MediaLibraryService() {
                         player.play()
                     } else {
                         waitingForSignal = true // resumes by itself when the connection returns
+                        main.postDelayed(signalCheck, 15_000)
                     }
                     return
                 }
@@ -123,16 +138,34 @@ class MusicService : MediaLibraryService() {
                 saveQueue(player)
             }
 
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                main.removeCallbacks(stallCheck)
+                if (playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
+                    stallFrom = player.bufferedPosition
+                    main.postDelayed(stallCheck, 10_000)
+                }
+            }
+
+            override fun onIsLoadingChanged(isLoading: Boolean) {
+                // Fetch the next songs only once this one is fully loaded, so they never compete with it.
+                if (!isLoading && player.bufferedPosition >= player.duration - 1_000 && player.duration > 0) {
+                    prefetchAhead(player)
+                }
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                nudges = 0
+                if (mediaItem?.mediaId != refreshedLinkFor) refreshedLinkFor = null
                 learn(player, reason)
                 mediaItem?.takeIf { it.mediaId.length == 11 }
                     ?.let { MusicStore.addRecent(TrackItems.toTrack(it).let { t -> MusicStore.track(t.id) ?: t }) }
                 scheduleAutoSave(player)
                 keepGoing(player)
-                prefetchAhead(player)
+                warmNext(player)
                 saveQueue(player)
             }
         })
+        playerRef = player
 
         // When the signal comes back, continue where the music stopped.
         val cm = getSystemService(ConnectivityManager::class.java)
@@ -144,8 +177,9 @@ class MusicService : MediaLibraryService() {
                         retries = 0
                         player.prepare()
                         player.play()
+                    } else if (player.playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
+                        nudge(player) // the old connection may be dead: start a fresh one now
                     }
-                    prefetchAhead(player)
                 }, 1_500)
             }
         }.also { cb -> runCatching { cm?.registerDefaultNetworkCallback(cb) } }
@@ -159,6 +193,62 @@ class MusicService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, player, CarLibrary(this))
             .setSessionActivity(open)
             .build()
+    }
+
+    private var playerRef: ExoPlayer? = null
+    private var stallFrom = 0L
+
+    /** Stuck "loading" for 10 s without progress: reconnect instead of waiting for the old connection. */
+    private val stallCheck = object : Runnable {
+        override fun run() {
+            val p = playerRef ?: return
+            if (p.playbackState != Player.STATE_BUFFERING || !p.playWhenReady) return
+            if (p.bufferedPosition <= stallFrom + 1_000 && Net.isOnline(this@MusicService)) nudge(p)
+            stallFrom = p.bufferedPosition
+            main.postDelayed(this, 10_000)
+        }
+    }
+
+    private fun nudge(p: ExoPlayer) {
+        if (nudges++ >= 4) return
+        val id = p.currentMediaItem?.mediaId ?: return
+        if (MusicCache.availableOffline(id)) return
+        p.seekTo(p.currentMediaItemIndex, p.currentPosition) // drops the stuck connection and opens a new one
+    }
+
+    /** No signal and nothing on the phone: try again every 15 s while there is any connection. */
+    private val signalCheck = object : Runnable {
+        override fun run() {
+            val p = playerRef ?: return
+            if (!waitingForSignal) return
+            if (Net.isOnline(this@MusicService)) {
+                waitingForSignal = false
+                retries = 0
+                p.prepare()
+                p.play()
+            } else {
+                main.postDelayed(this, 15_000)
+            }
+        }
+    }
+
+    /** Looks up the next song's stream link now (it can take a few seconds), so it starts without a pause. */
+    private fun warmNext(player: Player) {
+        val i = player.nextMediaItemIndex
+        if (i == C.INDEX_UNSET) return
+        val id = player.getMediaItemAt(i).mediaId
+        if (id.length != 11 || YouTubeMusic.isLive(id) || MusicCache.availableOffline(id) || Prefs.offlineMode) return
+        val app = applicationContext
+        bg.execute { runCatching { YouTubeMusic.audio(id, Quality.forStreaming(app)) } }
+    }
+
+    /** Network trouble: retry every second for a while. A refused link fails at once (a new one is fetched). */
+    private class RetryPolicy : DefaultLoadErrorHandlingPolicy(20) {
+        override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+            val e = info.exception
+            if (e is HttpDataSource.InvalidResponseCodeException && e.responseCode in 400..499) return C.TIME_UNSET
+            return super.getRetryDelayMsFor(info).let { if (it == C.TIME_UNSET) it else minOf(it, 1_000L) }
+        }
     }
 
     /** Records whether the previous song was finished or skipped. */
@@ -212,9 +302,12 @@ class MusicService : MediaLibraryService() {
     /** On Wi-Fi or a good connection, fetch the next few songs completely, for dead zones later. */
     private fun prefetchAhead(player: Player) {
         if (Prefs.offlineMode || !Net.isOnline(this) || Net.isWeak(this)) return
-        val ahead = if (Net.isMetered(this)) 1 else 5
-        val from = player.currentMediaItemIndex
-        val ids = (from until minOf(from + 1 + ahead, player.mediaItemCount))
+        // On mobile data the player already loads the next song itself; a second copy would only compete.
+        if (Net.isMetered(this)) return
+        val ahead = 5
+        // Only songs after this one: fetching the current song a second time halved its speed.
+        val from = player.currentMediaItemIndex + 1
+        val ids = (from until minOf(from + ahead, player.mediaItemCount))
             .map { player.getMediaItemAt(it).mediaId }
             .filter { it.length == 11 }
         MusicCache.prefetch(ids)

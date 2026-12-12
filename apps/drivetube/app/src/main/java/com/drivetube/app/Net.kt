@@ -37,7 +37,7 @@ object Net {
         } catch (_: Exception) {
             0L
         }
-        return measured in 1 until 500_000
+        return measured in 1 until 300_000
     }
 
     fun isOnline(ctx: Context): Boolean {

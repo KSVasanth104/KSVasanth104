@@ -32,12 +32,16 @@ enum class Quality {
     SAVER, NORMAL, HIGH;
 
     companion object {
-        /** Streaming: in "auto" mode use the data-saver stream on mobile data or a weak signal. */
+        /** Streaming: in "auto" mode, best on Wi-Fi, normal on mobile data, data saver only on a weak signal. */
         fun forStreaming(ctx: Context): Quality = when (Prefs.audioQuality) {
             "saver" -> SAVER
             "normal" -> if (Net.isWeak(ctx)) SAVER else NORMAL
             "high" -> if (Net.isWeak(ctx)) SAVER else HIGH
-            else -> if (Net.isMetered(ctx) || Net.isWeak(ctx)) SAVER else NORMAL
+            else -> when {
+                Net.isWeak(ctx) -> SAVER
+                Net.isMetered(ctx) -> NORMAL
+                else -> HIGH
+            }
         }
 
         /** Downloads normally happen on Wi-Fi, so "auto" means normal quality. */
@@ -87,10 +91,13 @@ object YouTubeMusic {
         val all = info.audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
         if (all.isEmpty()) throw IOException("No audio stream for $id")
         val streams = if (preferM4a) all.filter { it.format == MediaFormat.M4A }.ifEmpty { all } else all
+        // YouTube now also offers ~30 kbps "ultra low" streams that sound muffled; never pick those
+        // unless nothing else exists.
+        val usable = streams.filter { kbps(it) >= 48 }.ifEmpty { streams }
         val pick = when (q) {
-            Quality.SAVER -> streams.minBy { kbps(it) }
-            Quality.HIGH -> streams.maxBy { kbps(it) }
-            Quality.NORMAL -> streams.minBy { abs(kbps(it) - 128) }
+            Quality.SAVER -> usable.minBy { abs(kbps(it) - 64) }
+            Quality.HIGH -> usable.maxBy { kbps(it) }
+            Quality.NORMAL -> (usable.filter { kbps(it) >= 96 }.ifEmpty { usable }).minBy { abs(kbps(it) - 140) }
         }
         val url = pick.content
         val expire = Uri.parse(url).getQueryParameter("expire")?.toLongOrNull()?.times(1000)
