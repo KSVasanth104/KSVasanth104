@@ -66,4 +66,31 @@
         <item>small</item>
         <item>tiny</item>
     </string-array>
+    <string-array name="buddy_model_entries">
+        <item>Claude Opus 5.5: best answers (about ₹1–3 a question)</item>
+        <item>Claude Sonnet 5.5: quicker, about half the cost</item>
+        <item>Claude Haiku 5.5: fastest and cheapest, simpler answers</item>
+    </string-array>
+    <string-array name="buddy_model_values">
+        <item>claude-opus-5-5</item>
+        <item>claude-sonnet-5-5</item>
+        <item>claude-haiku-5-5</item>
+    </string-array>
+    <string-array name="buddy_language_values">
+        <item>English</item>
+        <item>Tanglish</item>
+        <item>Tamil</item>
+    </string-array>
+    <string-array name="buddy_rate_entries">
+        <item>Slower</item>
+        <item>Normal</item>
+        <item>A bit faster</item>
+        <item>Fast</item>
+    </string-array>
+    <string-array name="buddy_rate_values">
+        <item>0.85</item>
+        <item>1.0</item>
+        <item>1.15</item>
+        <item>1.3</item>
+    </string-array>
 </resources>

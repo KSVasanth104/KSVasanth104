@@ -125,7 +125,8 @@ class MusicService : MediaLibraryService() {
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 learn(player, reason)
-                mediaItem?.let { MusicStore.addRecent(TrackItems.toTrack(it).let { t -> MusicStore.track(t.id) ?: t }) }
+                mediaItem?.takeIf { it.mediaId.length == 11 }
+                    ?.let { MusicStore.addRecent(TrackItems.toTrack(it).let { t -> MusicStore.track(t.id) ?: t }) }
                 scheduleAutoSave(player)
                 keepGoing(player)
                 prefetchAhead(player)
@@ -238,6 +239,8 @@ class MusicService : MediaLibraryService() {
     private fun saveQueue(player: Player) {
         val count = player.mediaItemCount
         if (count == 0) return
+        // Learning-buddy answers aren't kept: the last music queue stays saved for later.
+        if ((0 until count).any { player.getMediaItemAt(it).mediaId.startsWith(Buddy.PREFIX) }) return
         val from = (player.currentMediaItemIndex - 50).coerceAtLeast(0)
         val to = (from + 300).coerceAtMost(count)
         val tracks = (from until to).map { TrackItems.toTrack(player.getMediaItemAt(it)) }

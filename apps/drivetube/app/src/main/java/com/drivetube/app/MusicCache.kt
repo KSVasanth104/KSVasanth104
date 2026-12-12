@@ -194,7 +194,10 @@ object TrackItems {
             .build()
     }
 
-    fun rebuild(item: MediaItem): MediaItem = build(MusicStore.track(item.mediaId) ?: toTrack(item))
+    fun rebuild(item: MediaItem): MediaItem {
+        if (item.mediaId.startsWith(Buddy.PREFIX)) return BuddyVoice.rebuild(item) ?: item
+        return build(MusicStore.track(item.mediaId) ?: toTrack(item))
+    }
 
     fun toTrack(item: MediaItem): Track = Track(
         item.mediaId,

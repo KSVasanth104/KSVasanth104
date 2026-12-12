@@ -189,6 +189,11 @@ object VoiceCommands {
             Regex("^(previous|back|previous song|go back)$").matches(q) -> { c?.seekToPrevious(); return }
             Regex("^(resume|continue|play again)$").matches(q) -> { c?.play(); return }
         }
+        // "Teach me about black holes", "what is inflation", "quiz me": the learning buddy.
+        if (Buddy.wants(raw)) {
+            BuddyActivity.open(activity, raw)
+            return
+        }
         Toast.makeText(activity, "Finding \"$raw\"…", Toast.LENGTH_SHORT).show()
         bg.execute {
             val r = runCatching { resolve(activity.applicationContext, raw) }.getOrNull()

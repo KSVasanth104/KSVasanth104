@@ -52,10 +52,43 @@ object Prefs {
     private const val MAX_RECENT = 30
 
     private lateinit var sp: SharedPreferences
+    /** Kept apart from other settings and left out of phone backups (see xml/backup_rules). */
+    lateinit var secrets: SharedPreferences
+        private set
 
     fun init(ctx: Context) {
         sp = PreferenceManager.getDefaultSharedPreferences(ctx.applicationContext)
+        secrets = ctx.applicationContext.getSharedPreferences(SECRETS_FILE, Context.MODE_PRIVATE)
     }
+
+    // ---- Learning buddy ----
+    const val SECRETS_FILE = "buddy_secret"
+    const val KEY_BUDDY_KEY = "buddy_api_key"
+    const val KEY_BUDDY_MODEL = "buddy_model"
+    const val KEY_BUDDY_LANGUAGE = "buddy_language"
+    const val KEY_BUDDY_WEB = "buddy_web"
+    const val KEY_BUDDY_RATE = "buddy_rate"
+    private const val KEY_BUDDY_SPEND = "buddy_spend"
+    private const val KEY_BUDDY_MONTH = "buddy_spend_month"
+
+    val buddyKey: String get() = secrets.getString(KEY_BUDDY_KEY, "").orEmpty().trim()
+    val buddyModel: String get() = sp.getString(KEY_BUDDY_MODEL, null)?.takeIf { it.isNotBlank() } ?: Buddy.MODEL_DEFAULT
+    val buddyLanguage: String get() = sp.getString(KEY_BUDDY_LANGUAGE, "English") ?: "English"
+    val buddyWeb: Boolean get() = sp.getBoolean(KEY_BUDDY_WEB, true)
+    val buddyRate: Float get() = sp.getString(KEY_BUDDY_RATE, "1.0")?.toFloatOrNull() ?: 1.0f
+
+    private fun month() = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
+
+    @Synchronized
+    fun addBuddySpend(usd: Double) {
+        val m = month()
+        val before = if (sp.getString(KEY_BUDDY_MONTH, null) == m) sp.getFloat(KEY_BUDDY_SPEND, 0f) else 0f
+        sp.edit().putString(KEY_BUDDY_MONTH, m).putFloat(KEY_BUDDY_SPEND, before + usd.toFloat()).apply()
+    }
+
+    /** Estimated spending on the buddy this month, in US dollars. */
+    val buddySpend: Double
+        get() = if (sp.getString(KEY_BUDDY_MONTH, null) == month()) sp.getFloat(KEY_BUDDY_SPEND, 0f).toDouble() else 0.0
 
     val autoplayEnabled: Boolean get() = sp.getBoolean(KEY_AUTOPLAY, true)
     val autoplaySource: String get() = sp.getString(KEY_SOURCE, SOURCE_RESUME) ?: SOURCE_RESUME

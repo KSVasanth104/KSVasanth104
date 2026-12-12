@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: back up as before, except the learning buddy's API key. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="buddy_secret.xml" />
+</full-backup-content>

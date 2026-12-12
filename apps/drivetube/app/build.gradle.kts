@@ -43,6 +43,10 @@ android {
     buildTypes {
         debug {
             if (sideloadKey.exists()) signingConfig = signingConfigs.getByName("drivetube")
+            // Trims the unused parts of the Anthropic library (learning buddy) so the APK stays small.
+            // Everything else is kept exactly as written: see proguard-rules.pro.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         release {
             isMinifyEnabled = false
@@ -68,6 +72,11 @@ android {
                 "META-INF/NOTICE.md",
                 "META-INF/INDEX.LIST",
                 "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+                "META-INF/versions/*/module-info.class",
+                "module-info.class",
+                "META-INF/FastDoubleParser-*",
+                "META-INF/LICENSE-*",
+                "META-INF/NOTICE-*",
             )
         }
     }
@@ -99,4 +108,6 @@ dependencies {
     implementation("io.coil-kt:coil:2.7.0")
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("com.github.TeamNewPipe:NewPipeExtractor:$newpipeExtractorVersion")
+    // Learning buddy: Anthropic's official SDK for Claude
+    implementation("com.anthropic:anthropic-java:3.21.0")
 }

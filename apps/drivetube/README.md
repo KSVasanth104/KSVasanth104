@@ -106,6 +106,29 @@ then **Test it now**.
 - In the app, the **microphone** on Home understands the same requests, plus "next", "pause",
   "resume" and "previous".
 
+## Learning buddy
+A friend to talk with on the drive about maths, physics, cars, countries, geography, politics, the
+economy, money, relationships, or anything else. It answers out loud, remembers the conversation
+("tell me more", "give me an example", "quiz me"), checks the web for things that change (prices,
+news, rates), and keeps politics balanced. Answers come from Claude, Anthropic's AI.
+
+- **Setup (once):** create a key at console.anthropic.com (sign up › Billing › add some credit ›
+  API keys › Create key), then paste it in Settings › *Learning buddy* › *Anthropic API key*. You pay
+  Anthropic as you go: roughly ₹1–3 a question with the default model (Claude Opus 5.5), about ₹1
+  per web search. Sonnet 5.5 and Haiku 5.5 are quicker and cheaper. Settings shows an estimate of
+  this month's spending; set a monthly limit in the Anthropic console if you like. The key is kept
+  out of phone backups.
+- **In the car (Android Auto):** "Hey Google, play a lesson on inflation on DriveTube", "…play
+  explain how a turbocharger works on DriveTube", "…play tell me more on DriveTube", "…play quiz me
+  on DriveTube". Or browse *Learning buddy* on the car screen and tap a topic. The answer plays like a
+  track (it takes a few seconds to think).
+- **On the phone:** the cap icon on Home opens a hands-free chat: tap a topic or *Talk*, listen, and
+  answer back; it keeps listening until you say "bye". Music pauses and comes back afterwards.
+- *Buddy speaks*: English, Tanglish or Tamil (Tamil needs the Tamil voice installed in the phone's
+  text-to-speech settings). Speaking speed is adjustable.
+- It can be wrong sometimes, so double-check anything important. Money answers are general
+  education, not personal financial advice.
+
 ## Ad-free browser
 ⋮ › *Ad-free web browser*. Blocks ad/tracker servers on every site, removes and skips YouTube ads,
 plays in the background. Menu › *Play as audio only* sends the current video to the music player.

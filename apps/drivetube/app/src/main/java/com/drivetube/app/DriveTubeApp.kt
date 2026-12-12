@@ -12,6 +12,7 @@ class DriveTubeApp : Application() {
         MusicStore.init(this)
         Taste.init(this)
         MusicCache.init(this)
+        BuddyVoice.init(this)
         YouTubeMusic.init()
         AdBlocker.load(this)
         createChannels()

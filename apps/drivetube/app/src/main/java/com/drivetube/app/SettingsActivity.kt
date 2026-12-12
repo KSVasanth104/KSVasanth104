@@ -18,7 +18,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.preference.EditTextPreference
 import androidx.preference.MultiSelectListPreference
+import androidx.preference.PreferenceDataStore
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
@@ -161,6 +163,8 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            setUpBuddy()
+
             findPreference<Preference>("night_prep")?.setOnPreferenceChangeListener { _, _ ->
                 view?.post { context?.let { NightPrep.schedule(it) } }
                 true
@@ -246,6 +250,67 @@ class SettingsActivity : AppCompatActivity() {
             refreshDevices()
         }
 
+        private fun setUpBuddy() {
+            findPreference<EditTextPreference>(Prefs.KEY_BUDDY_KEY)?.apply {
+                // The key lives in its own file that phone backups skip.
+                preferenceDataStore = object : PreferenceDataStore() {
+                    override fun getString(key: String, defValue: String?) = Prefs.secrets.getString(key, defValue)
+                    override fun putString(key: String, value: String?) {
+                        Prefs.secrets.edit().putString(key, value?.trim()).apply()
+                    }
+                }
+                text = Prefs.buddyKey
+                setOnBindEditTextListener {
+                    it.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    it.setSingleLine()
+                    it.hint = "sk-ant-…"
+                }
+                setSummaryProvider {
+                    val k = Prefs.buddyKey
+                    if (k.isBlank()) "Not set. Tap to paste your key." else "Saved (ends in …${k.takeLast(4)})"
+                }
+                setOnPreferenceChangeListener { _, value ->
+                    val v = value?.toString()?.trim().orEmpty()
+                    if (v.isNotEmpty() && !v.startsWith("sk-ant-")) {
+                        Toast.makeText(requireContext(), "That doesn't look like an Anthropic key (they start with sk-ant-)", Toast.LENGTH_LONG).show()
+                    }
+                    true
+                }
+            }
+            findPreference<Preference>("buddy_open")?.setOnPreferenceClickListener {
+                BuddyActivity.open(requireContext())
+                true
+            }
+            findPreference<Preference>("buddy_help")?.setOnPreferenceClickListener {
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Get an Anthropic API key")
+                    .setMessage(
+                        "1. Open console.anthropic.com and sign up (this is separate from a Claude.ai chat subscription).\n" +
+                            "2. Billing: add a little credit. You pay only for what you use.\n" +
+                            "3. API keys: tap Create key, name it DriveTube, and copy it.\n" +
+                            "4. Come back here, tap Anthropic API key and paste it.\n\n" +
+                            "Cost with the default model: roughly one to three rupees per question, plus about one rupee for each web search. " +
+                            "You can set a monthly spend limit in the console under Limits. Keep the key private: anyone with it can spend your credit."
+                    )
+                    .setPositiveButton("Open console") { _, _ ->
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://console.anthropic.com/settings/keys")))
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
+                true
+            }
+            findPreference<Preference>(Prefs.KEY_BUDDY_LANGUAGE)?.setOnPreferenceChangeListener { _, value ->
+                if (value == "Tamil") {
+                    Toast.makeText(
+                        requireContext(),
+                        "Tamil needs a Tamil voice: Phone settings › Text-to-speech › Google › Install voice data › Tamil",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+                true
+            }
+        }
+
         @SuppressLint("BatteryLife")
         private fun openBatterySettings(pkg: String) {
             try {
@@ -269,6 +334,10 @@ class SettingsActivity : AppCompatActivity() {
                     android.text.format.Formatter.formatShortFileSize(ctx, MusicStore.downloadedBytes()) + " · tap to manage"
             findPreference<androidx.preference.SwitchPreferenceCompat>(Prefs.KEY_OFFLINE)?.isChecked = Prefs.offlineMode
             findPreference<Preference>("night_run")?.summary = Prefs.nightSummary
+            findPreference<Preference>("buddy_spend")?.summary =
+                "About ₹%.0f (US$%.2f) on the learning buddy. The exact figure is in your Anthropic console.".format(
+                    Prefs.buddySpend * 85, Prefs.buddySpend,
+                )
                 ?: "Hasn't run yet. It runs by itself at night; tap to run it now on Wi-Fi."
             findPreference<Preference>("app_update")?.summary =
                 "Version ${AppUpdate.installedName(ctx)}. Checks automatically twice a day; tap to check now."

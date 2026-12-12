@@ -14,6 +14,18 @@
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Learning buddy: hands-free conversation in the app -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!-- Speech recognition and text-to-speech engines the learning buddy uses (Android 11+ needs these listed) -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
 
     <uses-feature
         android:name="android.hardware.bluetooth"
@@ -22,6 +34,8 @@
     <application
         android:name=".DriveTubeApp"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -48,6 +62,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".BuddyActivity"
+            android:exported="false"
+            android:label="Learning buddy"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.DriveTube.WithBar" />
 
         <activity
             android:name=".CollectionActivity"

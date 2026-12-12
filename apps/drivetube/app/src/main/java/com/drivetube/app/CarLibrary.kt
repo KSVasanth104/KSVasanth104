@@ -30,6 +30,36 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         const val ROOT = "root"
         const val EVERYTHING = "a:everything"
         const val COLLECTION = "c:"
+        const val LEARN = "l:buddy"
+    }
+
+    /** A car-screen item that asks the learning buddy something when played. */
+    private fun askItem(prompt: String, title: String, subtitle: String? = null) =
+        MediaItem.Builder()
+            .setMediaId(Buddy.ASK + prompt)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setSubtitle(subtitle)
+                    .setArtist("Learning buddy")
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
+                    .setArtworkUri(Uri.parse("android.resource://${ctx.packageName}/${R.drawable.ic_school}"))
+                    .build()
+            )
+            .build()
+
+    private fun learnChildren(): List<MediaItem> {
+        val out = mutableListOf<MediaItem>()
+        if (Buddy.hasConversation) {
+            out += askItem("Tell me more about that.", "Tell me more", "Carry on from the last answer")
+            out += askItem("Quiz me on what we just talked about. One question at a time.", "Quiz me", "On what we just talked about")
+        }
+        Buddy.TOPICS.forEach { out += askItem(Buddy.topicPrompt(it), it) }
+        out += askItem(Buddy.topicPrompt("Surprise me"), "Surprise me", "A topic you might enjoy")
+        if (Buddy.hasConversation) out += askItem("new topic", "New topic", "Start a fresh conversation")
+        return out
     }
 
     private fun folder(id: String, title: String, subtitle: String? = null, playable: Boolean = false) =
@@ -55,6 +85,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         out += folder(COLLECTION + MusicStore.LIKED, "Liked songs")
         out += folder(COLLECTION + MusicStore.DOWNLOADS, "Downloaded", "Plays without signal")
         out += folder(COLLECTION + MusicStore.RECENT, "Recently played")
+        out += folder(LEARN, "Learning buddy", "Talk and learn on the drive")
         return out
     }
 
@@ -78,6 +109,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val items = when {
             parentId == ROOT -> rootChildren()
+            parentId == LEARN -> learnChildren()
             parentId.startsWith(COLLECTION) -> {
                 val id = parentId.removePrefix(COLLECTION)
                 lastParent = id
@@ -96,6 +128,8 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         val item = when {
             mediaId == ROOT -> folder(ROOT, "DriveTube")
             mediaId == EVERYTHING -> rootChildren().first()
+            mediaId == LEARN -> folder(LEARN, "Learning buddy")
+            mediaId.startsWith(Buddy.ASK) -> mediaId.removePrefix(Buddy.ASK).let { askItem(it, it) }
             mediaId.startsWith(COLLECTION) -> folder(mediaId, MusicStore.name(mediaId.removePrefix(COLLECTION)))
             else -> MusicStore.track(mediaId)?.let { TrackItems.build(it) }
         }
@@ -115,8 +149,10 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> {
         worker.execute {
+            // Questions go to the learning buddy first; music matches follow.
+            val ask = if (Buddy.wants(query)) listOf(askItem(query, "Ask buddy: $query", "Tap to hear the answer")) else emptyList()
             val r = runCatching { VoiceCommands.resolve(ctx, query) }.getOrNull()
-            val items = r?.tracks?.take(50)?.map { TrackItems.build(it) } ?: emptyList()
+            val items = ask + (r?.tracks?.take(50)?.map { TrackItems.build(it) } ?: emptyList())
             synchronized(results) { results[query] = items }
             MusicStore.putTracks(r?.tracks ?: emptyList())
             session.notifySearchResultChanged(browser, query, items.size, params)
@@ -147,6 +183,17 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     ): ListenableFuture<MediaItemsWithStartPosition> {
         val single = mediaItems.singleOrNull()
         val query = single?.requestMetadata?.searchQuery
+        // The learning buddy: a topic picked on the car screen, or "Hey Google, play a lesson on inflation on DriveTube".
+        val buddyQuestion = when {
+            single?.mediaId?.startsWith(Buddy.ASK) == true -> single.mediaId.removePrefix(Buddy.ASK)
+            single != null && query != null && Buddy.wants(query) -> query
+            else -> null
+        }
+        if (buddyQuestion != null) {
+            return worker.submit(Callable {
+                MediaItemsWithStartPosition(BuddyVoice.answerItems(ctx, buddyQuestion), 0, C.TIME_UNSET)
+            })
+        }
         // "Hey Google, play … on DriveTube"
         if (single != null && query != null) {
             return worker.submit(Callable {
@@ -180,7 +227,9 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         mediaItems: MutableList<MediaItem>,
     ): ListenableFuture<MutableList<MediaItem>> =
         Futures.immediateFuture(
-            mediaItems.filter { it.mediaId.length == 11 || it.localConfiguration != null }
-                .map { TrackItems.rebuild(it) }.toMutableList()
+            mediaItems.filter { it.mediaId.length == 11 || it.localConfiguration != null || it.mediaId.startsWith(Buddy.PREFIX) }
+                .map { TrackItems.rebuild(it) }
+                .filter { it.localConfiguration != null }
+                .toMutableList()
         )
 }

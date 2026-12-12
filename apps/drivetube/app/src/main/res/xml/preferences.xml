@@ -66,6 +66,67 @@
 
     <PreferenceCategory
         app:iconSpaceReserved="false"
+        app:title="Learning buddy">
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="buddy_open"
+            app:summary="Talk about maths, physics, cars, countries, geography, politics, the economy, money, relationships or anything else. In the car: &quot;Hey Google, play a lesson on inflation on DriveTube&quot;."
+            app:title="Open the learning buddy" />
+
+        <EditTextPreference
+            app:iconSpaceReserved="false"
+            app:key="buddy_api_key"
+            app:title="Anthropic API key" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="buddy_help"
+            app:summary="One-time setup: create a key in your Anthropic account"
+            app:title="How to get a key" />
+
+        <ListPreference
+            app:defaultValue="claude-opus-5-5"
+            app:entries="@array/buddy_model_entries"
+            app:entryValues="@array/buddy_model_values"
+            app:iconSpaceReserved="false"
+            app:key="buddy_model"
+            app:title="AI model"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="English"
+            app:entries="@array/buddy_language_values"
+            app:entryValues="@array/buddy_language_values"
+            app:iconSpaceReserved="false"
+            app:key="buddy_language"
+            app:title="Buddy speaks"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="1.0"
+            app:entries="@array/buddy_rate_entries"
+            app:entryValues="@array/buddy_rate_values"
+            app:iconSpaceReserved="false"
+            app:key="buddy_rate"
+            app:title="Speaking speed"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="buddy_web"
+            app:summary="For news, prices, rates and other things that change, the buddy can search the web (about one rupee per search)"
+            app:title="Check current facts on the web" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="buddy_spend"
+            app:title="Spent this month (estimate)" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
         app:title="Google Drive">
 
         <SwitchPreferenceCompat
