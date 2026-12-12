@@ -59,6 +59,11 @@ object Prefs {
     fun init(ctx: Context) {
         sp = PreferenceManager.getDefaultSharedPreferences(ctx.applicationContext)
         secrets = ctx.applicationContext.getSharedPreferences(SECRETS_FILE, Context.MODE_PRIVATE)
+        // The old default kept overnight music to 2 GB; the new default fills the space the phone can spare.
+        if (!sp.getBoolean("night_limit_v2", false)) {
+            sp.edit().apply { if (sp.getString("night_limit", null) == "2048") putString("night_limit", "max") }
+                .putBoolean("night_limit_v2", true).apply()
+        }
     }
 
     // ---- Learning buddy ----
@@ -122,7 +127,8 @@ object Prefs {
 
     /** Overnight on Wi-Fi + charging: refresh, download tomorrow's music, back up, clean up. */
     val nightPrep: Boolean get() = sp.getBoolean("night_prep", true)
-    val nightLimitMb: Int get() = sp.getString("night_limit", "2048")?.toIntOrNull() ?: 2048
+    /** Space for overnight music in MB, or null for "as much as fits". */
+    val nightLimitMb: Int? get() = sp.getString("night_limit", "max")?.toIntOrNull()
     val autoCleanup: Boolean get() = sp.getBoolean("auto_cleanup", true)
 
     var nightSummary: String?

@@ -88,10 +88,12 @@ object Taste {
             when {
                 disliked(t.id) -> 9
                 last == 0L -> 0
-                now - last > 14 * DAY -> 1
-                now - last > 3 * DAY -> 2
-                now - last > DAY -> 3
-                else -> 4
+                now - last > 30 * DAY -> 1
+                now - last > 14 * DAY -> 2
+                now - last > 7 * DAY -> 3
+                now - last > 3 * DAY -> 4
+                now - last > DAY -> 5
+                else -> 6
             }
         }
     }
@@ -190,6 +192,31 @@ object Recommender {
      * [accept] filters songs (e.g. only ones not downloaded yet).
      */
     fun mixAll(max: Int, perCategory: Int = 60, accept: (Track) -> Boolean = { true }): List<Track> {
+        val all = interleave(Int.MAX_VALUE, perCategory, accept)
+        // Songs heard in the last few days wait until the end, oldest first, so a repeat comes days
+        // later rather than a few songs later.
+        val (recent, rest) = all.partition { Taste.playedWithin(it.id, REPEAT_GAP) }
+        return (rest + recent.sortedBy { Taste.lastPlayed(it.id) }).take(max)
+    }
+
+    /** How long before a song may come round again in a shuffle. */
+    private const val REPEAT_GAP = 3 * DAY
+
+    /**
+     * "Shuffle everything". On mobile data or without signal, songs already on the phone (from the
+     * overnight downloads) come first, so the drive costs little data and never waits for a song.
+     */
+    fun shuffleAll(ctx: android.content.Context, max: Int = 400): List<Track> {
+        val mix = mixAll(max = Int.MAX_VALUE, perCategory = 400)
+        val phoneFirst = MusicPlayer.offlineNow(ctx) || Net.isMetered(ctx) || Net.isWeak(ctx)
+        val ordered = if (!phoneFirst) mix else {
+            val (onPhone, online) = mix.partition { MusicCache.availableOffline(it.id) }
+            onPhone + online
+        }
+        return ordered.take(max)
+    }
+
+    private fun interleave(max: Int, perCategory: Int, accept: (Track) -> Boolean): List<Track> {
         val sources = mutableListOf<List<Track>>()
         sources += Taste.freshOrder(MusicStore.tracksOf(MusicStore.LIKED))
         MusicStore.collections().filter { it.smart }.forEach { c -> sources += Taste.freshOrder(MusicStore.tracksOf(c.id)) }

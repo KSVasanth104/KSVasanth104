@@ -41,6 +41,12 @@
             app:key="test_car"
             app:summary="Pretends your car just connected"
             app:title="Test it now" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="android_auto_help"
+            app:summary="DriveTube isn't in Android Auto, or not in its Customise launcher list? Tap for the one-time fix"
+            app:title="Show DriveTube in Android Auto" />
     </PreferenceCategory>
 
     <PreferenceCategory
@@ -159,7 +165,7 @@
             app:title="Get my music ready overnight" />
 
         <ListPreference
-            app:defaultValue="2048"
+            app:defaultValue="max"
             app:entries="@array/night_limit_entries"
             app:entryValues="@array/night_limit_values"
             app:iconSpaceReserved="false"

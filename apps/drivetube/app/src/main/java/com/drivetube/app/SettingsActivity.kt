@@ -217,6 +217,11 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
 
+            findPreference<Preference>("android_auto_help")?.setOnPreferenceClickListener {
+                showAndroidAutoHelp()
+                true
+            }
+
             listOf(Prefs.KEY_AUTO_UPDATE, Prefs.KEY_UPDATE_WIFI).forEach { key ->
                 findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
                     view?.post { context?.let { LibraryUpdater.schedule(it) } }
@@ -312,6 +317,38 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         @SuppressLint("BatteryLife")
+        /**
+         * Android Auto lists only apps installed from the Play Store unless "Unknown sources" is on in
+         * its hidden developer settings. DriveTube is installed from GitHub, so this is needed once.
+         */
+        private fun showAndroidAutoHelp() {
+            val ctx = requireContext()
+            val gearhead = "com.google.android.projection.gearhead"
+            val installed = runCatching { ctx.packageManager.getPackageInfo(gearhead, 0) }.isSuccess
+            val steps = "Android Auto shows only Play Store apps until you allow others. DriveTube comes from GitHub, so do this once:\n\n" +
+                "1. Open Android Auto's settings: phone Settings › search \"Android Auto\" (or Connected devices › Connection preferences › Android Auto).\n" +
+                "2. Scroll to the bottom and tap Version about 10 times, then OK to allow development settings.\n" +
+                "3. Tap ⋮ (top right) › Developer settings.\n" +
+                "4. Scroll down and tick Unknown sources.\n" +
+                "5. Unplug the phone from the car and plug it in again (or restart the phone).\n\n" +
+                "DriveTube then appears with the music apps, and in Customise launcher. " +
+                "If it still doesn't, open DriveTube once on the phone, then reconnect."
+            AlertDialog.Builder(ctx)
+                .setTitle("Show DriveTube in Android Auto")
+                .setMessage(if (installed) steps else "Android Auto isn't installed on this phone. Install it from the Play Store, then:\n\n$steps")
+                .setPositiveButton("Open Android Auto settings") { _, _ ->
+                    val open = ctx.packageManager.getLaunchIntentForPackage(gearhead)
+                        ?: Intent("android.intent.action.APPLICATION_PREFERENCES").setPackage(gearhead)
+                    val ok = runCatching { startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+                    if (!ok) {
+                        runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                        Toast.makeText(ctx, "Search Settings for \"Android Auto\"", Toast.LENGTH_LONG).show()
+                    }
+                }
+                .setNegativeButton("Close", null)
+                .show()
+        }
+
         private fun openBatterySettings(pkg: String) {
             try {
                 startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$pkg")))

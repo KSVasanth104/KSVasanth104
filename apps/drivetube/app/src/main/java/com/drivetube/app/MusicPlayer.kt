@@ -100,7 +100,7 @@ object MusicPlayer {
     fun shuffle(ctx: Context, tracks: List<Track>) = playTracks(ctx, Taste.freshOrder(tracks), startIndex = 0)
 
     /** Shuffle across every category: all genres, For you, New, Trending, decades, liked. */
-    fun shuffleEverything(ctx: Context): Boolean = playTracks(ctx, Recommender.mixAll(max = 400), startIndex = 0)
+    fun shuffleEverything(ctx: Context): Boolean = playTracks(ctx, Recommender.shuffleAll(ctx), startIndex = 0)
 
     fun playNext(ctx: Context, t: Track) = whenReady(ctx) { c ->
         MusicStore.putTracks(listOf(t))

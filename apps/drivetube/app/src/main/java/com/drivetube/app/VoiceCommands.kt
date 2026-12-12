@@ -83,7 +83,7 @@ object VoiceCommands {
 
         // "play music", "shuffle everything", "play anything"
         if (rest(q).isEmpty() || rest(q, everything).isEmpty()) {
-            return Result("Shuffle everything", Recommender.mixAll(400)).orNullIfEmpty()
+            return Result("Shuffle everything", Recommender.shuffleAll(ctx)).orNullIfEmpty()
         }
 
         // A built-in collection: "trending songs", "play my liked songs", "90s hits"

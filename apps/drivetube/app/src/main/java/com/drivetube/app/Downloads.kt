@@ -77,7 +77,7 @@ class DownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, param
             val out = if (fromDrive) {
                 File(MusicStore.dir, "$id.m4a")
             } else {
-                val src = YouTubeMusic.audio(id, Quality.forDownload(), preferM4a = true)
+                val src = YouTubeMusic.audio(id, Quality.forDownload(applicationContext), preferM4a = true)
                 fetch(src, tmp)
                 File(MusicStore.dir, "$id.${src.suffix}")
             }

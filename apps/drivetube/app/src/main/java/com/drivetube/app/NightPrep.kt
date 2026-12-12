@@ -22,7 +22,8 @@ import java.util.concurrent.TimeUnit
  */
 object NightPrep {
     private const val WORK = "night_prep"
-    private const val SONG_BYTES = 4L * 1024 * 1024 // a 4-minute song in normal quality
+    private const val SONG_BYTES = 5L * 1024 * 1024 // a 4-minute song in the best quality
+    private const val GB = 1024L * 1024 * 1024
     private const val DAY = 24 * 3600_000L
 
     fun schedule(ctx: Context) {
@@ -59,15 +60,22 @@ object NightPrep {
 
         // 2. What to have on the phone tomorrow: every category (each genre, For you, New,
         //    Trending, decades, liked) taking turns, so all of them get their share of the space.
-        val keepSet = Recommender.mixAll(max = 3000, perCategory = 200).map { it.id }.toSet()
+        val keepSet = Recommender.mixAll(max = 5000, perCategory = 400).map { it.id }.toSet()
 
         // 3. Make room: auto-saved songs you haven't played for a month (they stay in Drive).
         val freed = if (Prefs.autoCleanup) cleanUp(ctx, keepSet) else 0L
 
         // 4. Download as many as fit in the space you allowed.
-        val limit = Prefs.nightLimitMb * 1024L * 1024
-        val room = ((limit - MusicStore.downloadedBytes()) / SONG_BYTES).toInt().coerceAtLeast(0)
-        val todo = Recommender.mixAll(max = room, perCategory = 200) { MusicStore.downloadPath(it.id) == null }
+        //    "As much as fits": everything the phone can spare, keeping 3 GB (or 10%) free for you.
+        val room = Prefs.nightLimitMb?.let { mb -> (mb * 1024L * 1024 - MusicStore.downloadedBytes()) / SONG_BYTES }
+            ?: run {
+                val disk = MusicStore.dir
+                val keepFree = maxOf(3 * GB, disk.totalSpace / 10)
+                (disk.usableSpace - keepFree) / SONG_BYTES
+            }
+        val todo = Recommender.mixAll(max = room.coerceIn(0, 5000).toInt(), perCategory = 400) {
+            MusicStore.downloadPath(it.id) == null
+        }
         Downloads.enqueueAll(ctx, todo, auto = true)
 
         // 5. Back up to Google Drive and look for an app update.

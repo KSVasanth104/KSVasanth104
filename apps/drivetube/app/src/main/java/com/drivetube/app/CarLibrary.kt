@@ -217,7 +217,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         }
         if (single?.mediaId == EVERYTHING) {
             return worker.submit(Callable {
-                val tracks = Recommender.mixAll(400)
+                val tracks = Recommender.shuffleAll(ctx)
                 if (tracks.isEmpty()) throw IllegalStateException("Nothing to play yet")
                 MediaItemsWithStartPosition(tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
             })

@@ -28,9 +28,10 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
   Bluetooth/headphones disconnect.
 
 ## Uses less data
-- Music always streams **audio only**. In *Auto* quality it uses the **best** stream on Wi-Fi, **normal**
-  quality (~128–160 kbps, about 1 MB a minute) on mobile data, and the **data-saver** stream (~64 kbps)
-  only while the signal is weak. The muffled ~30 kbps streams YouTube also offers are never used.
+- Music always streams **audio only**. In *Auto* quality it uses the **best** stream on Wi-Fi and the
+  **data-saver** stream (~64 kbps, about 0.5 MB a minute) on mobile data or a weak signal. The muffled
+  ~30 kbps streams YouTube also offers are never used. Overnight downloads are in the best quality.
+- **Shuffle everything** on mobile data plays the songs already on the phone first.
 - Songs you've played are **cached** (400 MB), so replaying them costs no data.
 - **Browser:** when you leave the app or the screen turns off during a YouTube video, it continues
   as **audio only** (about 10× less data) and switches back to the video when you return.
@@ -40,9 +41,13 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 ## Overnight
 While the phone charges on Wi-Fi and isn't in use (in practice, at night), DriveTube:
 refreshes every collection, downloads tomorrow's music from every category, taking turns (all genres, For you,
-New, Trending, decades, liked), within the space you allow: 2 GB by default), backs up to Google Drive, removes songs
+New, Trending, decades, liked), as much as fits while keeping 3 GB of the phone free (or a fixed 1–8 GB if
+you prefer), backs up to Google Drive, removes songs
 it saved by itself that you haven't played for 30 days (they stay in Drive), and checks for an app
 update. Settings › Overnight; *Run it now* does it immediately on Wi-Fi.
+
+Shuffles keep repeats far apart: songs you haven't heard come first, then the ones heard longest ago,
+and anything played in the last 3 days waits until the end of the queue.
 
 ## Weak signal
 - The player buffers up to **10 minutes** ahead (only ~4 MB in data-saver quality), so music keeps
@@ -106,8 +111,11 @@ then **Test it now**.
 - Talk works too, from YouTube as audio: "play Tamil news" (today's latest bulletins), "play Tamil
   news live" (a live news channel, audio only, roughly 1–2 MB a minute), podcasts, interviews,
   speeches, debates, comedy, stories, devotional talks, cricket commentary.
-- Because DriveTube isn't from the Play Store, turn on Android Auto's **Unknown sources** once:
-  Android Auto settings › tap *Version* 10 times › ⋮ › *Developer settings* › *Unknown sources*.
+- **DriveTube missing in Android Auto?** Android Auto hides apps that aren't from the Play Store. Turn on
+  **Unknown sources** once: Android Auto settings › tap *Version* about 10 times › ⋮ › *Developer
+  settings* › tick *Unknown sources*, then reconnect the phone to the car. DriveTube then shows up, also
+  in *Customise launcher*. DriveTube › Settings › *Show DriveTube in Android Auto* has the same steps and
+  a button that opens Android Auto's settings.
 - In the app, the **microphone** on Home understands the same requests, plus "next", "pause",
   "resume" and "previous".
 

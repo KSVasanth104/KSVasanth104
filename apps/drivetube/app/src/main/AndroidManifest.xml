@@ -25,6 +25,8 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Android Auto, to open its settings from Settings › Show DriveTube in Android Auto -->
+        <package android:name="com.google.android.projection.gearhead" />
     </queries>
 
     <uses-feature

@@ -4,12 +4,14 @@
     <string name="settings">Settings</string>
     <string name="url_hint">Search YouTube or type a web address</string>
     <string-array name="night_limit_entries">
+        <item>As much as fits (keeps 3 GB of the phone free)</item>
         <item>1 GB (about 250 songs)</item>
         <item>2 GB (about 500 songs)</item>
         <item>4 GB (about 1,000 songs)</item>
         <item>8 GB (about 2,000 songs)</item>
     </string-array>
     <string-array name="night_limit_values">
+        <item>max</item>
         <item>1024</item>
         <item>2048</item>
         <item>4096</item>
@@ -41,7 +43,7 @@
         <item>everything</item>
     </string-array>
     <string-array name="audio_quality_entries">
-        <item>Auto: best on Wi-Fi, normal on mobile data, data saver only on a weak signal</item>
+        <item>Auto: best on Wi-Fi, data saver on mobile data</item>
         <item>Data saver (~64 kbps, about 2 MB per song)</item>
         <item>Normal (~128–160 kbps, about 4 MB per song)</item>
         <item>High (best available)</item>
