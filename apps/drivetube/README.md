@@ -90,6 +90,19 @@ places with no signal), or New releases. Then the app goes into the background.
 One-time setup in **⋮ › Settings**: Step 1 *Display over other apps*, Step 2 *unrestricted battery*,
 then **Test it now**.
 
+
+### Voice and Android Auto (e.g. Hyundai Kona 2021)
+- Connect the phone to the car's USB port for **Android Auto**. DriveTube appears as a music app with
+  Shuffle everything, For you, New, Trending, your genres, Liked and Downloaded.
+- **Hold the voice button on the steering wheel** (long press) for Google Assistant / Gemini and say
+  "play gym songs on DriveTube", "play Anirudh songs on DriveTube", "play trending songs on
+  DriveTube", "shuffle everything on DriveTube" or "play Vaathi Coming video on DriveTube". Songs,
+  artists, films, genres, collections and YouTube videos (as audio) all work.
+- Because DriveTube isn't from the Play Store, turn on Android Auto's **Unknown sources** once:
+  Android Auto settings › tap *Version* 10 times › ⋮ › *Developer settings* › *Unknown sources*.
+- In the app, the **microphone** on Home understands the same requests, plus "next", "pause",
+  "resume" and "previous".
+
 ## Ad-free browser
 ⋮ › *Ad-free web browser*. Blocks ad/tracker servers on every site, removes and skips YouTube ads,
 plays in the background. Menu › *Play as audio only* sends the current video to the music player.

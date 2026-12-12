@@ -18,17 +18,16 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
-import com.google.common.util.concurrent.Futures
-import com.google.common.util.concurrent.ListenableFuture
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 
 /**
  * The music player. Audio only, with lock-screen / notification controls, car display and
  * steering-wheel buttons (via the media session), and pause when Bluetooth disconnects.
  */
-class MusicService : MediaSessionService() {
+class MusicService : MediaLibraryService() {
 
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
     private var errorsInRow = 0
 
     // What the listener does with each song, to learn their taste.
@@ -150,16 +149,9 @@ class MusicService : MediaSessionService() {
             Intent(this, MusicActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, player)
+        // Browsable and voice-searchable from Android Auto ("Hey Google, play … on DriveTube").
+        session = MediaLibrarySession.Builder(this, player, CarLibrary(this))
             .setSessionActivity(open)
-            .setCallback(object : MediaSession.Callback {
-                override fun onAddMediaItems(
-                    mediaSession: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                    mediaItems: MutableList<MediaItem>,
-                ): ListenableFuture<MutableList<MediaItem>> =
-                    Futures.immediateFuture(mediaItems.map { TrackItems.rebuild(it) }.toMutableList())
-            })
             .build()
     }
 
@@ -247,7 +239,7 @@ class MusicService : MediaSessionService() {
         Prefs.saveQueue(tracks, player.currentMediaItemIndex - from, player.currentPosition)
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player

@@ -67,6 +67,11 @@ class MusicActivity : AppCompatActivity() {
     private val storeListener: () -> Unit = { refresh() }
     private var fromCar = false
 
+    private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val text = r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!text.isNullOrBlank()) VoiceCommands.handle(this, text)
+    }
+
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -162,6 +167,7 @@ class MusicActivity : AppCompatActivity() {
             refresh()
         }
         findViewById<ImageButton>(R.id.btn_music_menu).setOnClickListener { showMenu(it) }
+        findViewById<ImageButton>(R.id.btn_voice).setOnClickListener { listen() }
 
         MusicPlayer.connect(this)
         MusicStore.addListener(storeListener)
@@ -457,7 +463,26 @@ class MusicActivity : AppCompatActivity() {
 
     // ---------------- car autoplay ----------------
 
+    /** Microphone button: say a song, artist, film, genre, "trending", "shuffle everything", "next"… */
+    private fun listen() {
+        val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "What would you like to hear?")
+        try {
+            voice.launch(i)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Voice input isn't available on this phone (install or update the Google app)", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            val q = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+            intent.action = Intent.ACTION_MAIN // don't repeat it on rotation
+            MusicPlayer.whenReady(this) { VoiceCommands.handle(this, q.ifBlank { "shuffle everything" }) }
+            return
+        }
         if (intent?.getBooleanExtra(CarAutoplay.EXTRA_CAR, false) == true) {
             intent.removeExtra(CarAutoplay.EXTRA_CAR)
             MusicPlayer.whenReady(this) { startCarAutoplay() }

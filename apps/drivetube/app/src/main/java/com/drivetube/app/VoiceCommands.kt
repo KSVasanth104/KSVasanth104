@@ -1,0 +1,169 @@
+package com.drivetube.app
+
+import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import java.util.concurrent.Executors
+
+/**
+ * Understands spoken requests ("play gym songs", "play Anirudh songs", "shuffle everything",
+ * "play Vaathi Coming video", "trending Tamil songs") and turns them into songs to play.
+ * Used by Android Auto / Google Assistant voice search and the microphone button in the app.
+ */
+object VoiceCommands {
+
+    class Result(val label: String, val tracks: List<Track>)
+
+    private val bg = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    private val filler = Regex(
+        "\\b(please|play|playing|put on|start|listen to|i want to hear|i want|can you|could you|me|some|a|an|the|" +
+            "song|songs|music|track|tracks|playlist|mix|collection|hits|on drive ?tube|from drive ?tube|in drive ?tube|drive ?tube|" +
+            "tamil|hindi|telugu|malayalam|kannada|english|for)\\b"
+    )
+
+    private val collections = listOf(
+        Regex("\\b(for me|for you|my mix|recommended|what i like)\\b") to "foryou",
+        Regex("\\b(trending|viral|popular now|chart|charts)\\b") to "trending",
+        Regex("\\b(new|newest|latest|new release|new releases|recent)\\b") to "new",
+        Regex("\\b(top|best)\\b") to "top",
+        Regex("\\b(liked|favou?rites?|my favou?rites?)\\b") to MusicStore.LIKED,
+        Regex("\\b(downloads?|downloaded|offline)\\b") to MusicStore.DOWNLOADS,
+        Regex("\\b(80s|eighties|80's)\\b") to "80s",
+        Regex("\\b(90s|nineties|90's)\\b") to "90s",
+        Regex("\\b(2000s|two thousands)\\b") to "2000s",
+        Regex("\\b(2010s)\\b") to "2010s",
+        Regex("\\b(2020s)\\b") to "2020s",
+    )
+
+    private val moods = listOf(
+        Regex("\\b(gym|workout|work out|exercise|running|fitness)\\b") to "gym",
+        Regex("\\b(motivation|motivational|inspiring|inspirational)\\b") to "motivation",
+        Regex("\\b(philosophy|philosophical|thathuva|thathuvam)\\b") to "philosophy",
+        Regex("\\b(love|romantic|romance)\\b") to "love",
+        Regex("\\b(travel|road trip|driving|drive|journey|long drive)\\b") to "travel",
+        Regex("\\b(melody|melodies|melodious)\\b") to "melody",
+        Regex("\\b(party|dance|dancing|kuthu)\\b") to "party",
+        Regex("\\b(sad|breakup|heartbreak|emotional)\\b") to "sad",
+        Regex("\\b(devotional|god|bhakti|prayer|temple)\\b") to "devotional",
+        Regex("\\b(chill|lofi|lo fi|relax|relaxing)\\b") to "chill",
+        Regex("\\b(sleep|sleeping|calm|peaceful)\\b") to "sleep",
+        Regex("\\b(bgm|instrumental|background music)\\b") to "bgm",
+        Regex("\\b(indie|independent|album)\\b") to "indie",
+    )
+
+    private val everything = Regex("\\b(everything|anything|something|all|shuffle|random|surprise me|any)\\b")
+    private val videoWords = Regex("\\b(video|videos|youtube|you tube)\\b")
+
+    fun normalize(raw: String): String =
+        raw.lowercase().replace(Regex("[^\\p{L}\\p{N}' ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /** What's left after removing words like "play", "some", "songs". */
+    private fun rest(q: String, remove: Regex? = null): String {
+        var s = q
+        if (remove != null) s = remove.replace(s, " ")
+        return filler.replace(s, " ").replace(Regex("\\s+"), " ").trim()
+    }
+
+    /** Blocking (may search YouTube). Returns null when nothing matched. */
+    fun resolve(ctx: Context, raw: String): Result? {
+        val q = normalize(raw)
+        val offline = MusicPlayer.offlineNow(ctx)
+
+        // "play music", "shuffle everything", "play anything"
+        if (rest(q).isEmpty() || rest(q, everything).isEmpty()) {
+            return Result("Shuffle everything", Recommender.mixAll(400)).orNullIfEmpty()
+        }
+
+        // A built-in collection: "trending songs", "play my liked songs", "90s hits"
+        for ((re, id) in collections) {
+            if (re.containsMatchIn(q) && rest(q, re).isEmpty()) {
+                val tracks = MusicStore.tracksOf(id)
+                if (tracks.isNotEmpty()) return Result(MusicStore.name(id).ifBlank { id }, Taste.freshOrder(tracks))
+            }
+        }
+
+        // A genre / mood: "gym songs", "some love songs", "road trip music"
+        for ((re, key) in moods) {
+            if (re.containsMatchIn(q) && rest(q, re).isEmpty()) {
+                val id = "mood_$key"
+                if (!MusicStore.hasMood(key)) MusicStore.addMoods(listOf(key))
+                val have = MusicStore.tracksOf(id)
+                if (have.isNotEmpty()) return Result(MusicStore.collection(id)?.name ?: key, Taste.freshOrder(have))
+                if (offline) break
+                val c = MusicStore.collection(id) ?: break
+                val found = runCatching {
+                    Recommender.collection(MusicStore.searchText(c.query ?: return@runCatching emptyList()), emptyList())
+                }.getOrDefault(emptyList())
+                if (found.isNotEmpty()) {
+                    MusicStore.updateCollection(id, found)
+                    return Result(c.name, found)
+                }
+            }
+        }
+
+        if (offline) return offlineMatch(q)
+
+        // "Vaathi Coming video", "play X on YouTube": a YouTube video as audio, then similar ones.
+        if (videoWords.containsMatchIn(q)) {
+            val search = rest(q, videoWords).ifBlank { q }
+            val first = runCatching { YouTubeMusic.searchVideos(search).items.firstOrNull()?.track }.getOrNull()
+            if (first != null) {
+                val more = runCatching { YouTubeMusic.related(first.id) }.getOrDefault(emptyList()).take(25)
+                return Result("YouTube: ${first.title}", listOf(first) + more)
+            }
+        }
+
+        // Anything else: a song, artist, album or film. Top match first, then the other results.
+        val search = q.replace(Regex("\\b(play|please|on drive ?tube|drive ?tube|can you|could you)\\b"), " ").trim()
+        val songs = runCatching { YouTubeMusic.searchSongs(search) }.getOrDefault(emptyList())
+        if (songs.isNotEmpty()) return Result(songs.first().title, songs)
+        val videos = runCatching { YouTubeMusic.searchVideos(search).items.map { it.track } }.getOrDefault(emptyList())
+        if (videos.isNotEmpty()) return Result(videos.first().title, videos)
+        return null
+    }
+
+    /** No connection: look through songs on the phone. */
+    private fun offlineMatch(q: String): Result? {
+        val words = rest(q).split(" ").filter { it.length >= 3 }
+        val onPhone = (MusicStore.tracksOf(MusicStore.DOWNLOADS) + MusicStore.tracksOf(MusicStore.RECENT))
+            .distinctBy { it.id }.filter { MusicCache.availableOffline(it.id) }
+        val hits = onPhone.filter { t ->
+            val text = (t.title + " " + t.artist).lowercase()
+            words.any { text.contains(it) }
+        }
+        return when {
+            hits.isNotEmpty() -> Result("${hits.size} songs on your phone", hits)
+            onPhone.isNotEmpty() -> Result("No signal: your downloads", Taste.freshOrder(onPhone))
+            else -> null
+        }
+    }
+
+    private fun Result.orNullIfEmpty() = if (tracks.isEmpty()) null else this
+
+    /** For the microphone button and assistant requests that open the app. */
+    fun handle(activity: Activity, raw: String) {
+        val q = normalize(raw)
+        val c = MusicPlayer.controller
+        when {
+            Regex("^(pause|stop|stop music|pause music)$").matches(q) -> { MusicPlayer.pause(); return }
+            Regex("^(next|skip|next song|skip song|skip this)$").matches(q) -> { c?.seekToNext(); return }
+            Regex("^(previous|back|previous song|go back)$").matches(q) -> { c?.seekToPrevious(); return }
+            Regex("^(resume|continue|play again)$").matches(q) -> { c?.play(); return }
+        }
+        Toast.makeText(activity, "Finding \"$raw\"…", Toast.LENGTH_SHORT).show()
+        bg.execute {
+            val r = runCatching { resolve(activity.applicationContext, raw) }.getOrNull()
+            main.post {
+                if (r == null) {
+                    Toast.makeText(activity, "Couldn't find \"$raw\"", Toast.LENGTH_LONG).show()
+                } else if (MusicPlayer.playTracks(activity, r.tracks, 0)) {
+                    Toast.makeText(activity, "Playing: ${r.label}", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+}
