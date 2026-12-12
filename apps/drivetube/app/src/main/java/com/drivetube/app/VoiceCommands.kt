@@ -134,8 +134,15 @@ object VoiceCommands {
         if (!wantsMusic) {
             // "Tamil news", "Tamil news live": today's bulletins or a live channel.
             if (spoken.containsMatchIn(q)) spokenContent(q)?.let { return it }
-            // Everything else: the best YouTube videos on it, played as audio.
-            topVideos(q)?.let { return it }
+            // Everything else: the best YouTube videos on it, played as audio...
+            val videos = topVideos(q)
+            // ...unless it's a film or a song: Google drops the word "songs" ("Motha Rathiri songs" arrives as
+            // "Motha Rathiri"), but YouTube then answers with trailers, video songs and jukeboxes.
+            if (videos != null && !wantsVideo.containsMatchIn(q) && isFilmOrSong(videos.tracks)) {
+                VoiceLog.add("\"$raw\" looks like a film or song: playing songs")
+            } else if (videos != null) {
+                return videos
+            }
         }
 
         // A song, singer, album or film. Top match first, then the other results.
@@ -146,6 +153,20 @@ object VoiceCommands {
         topVideos(q)?.let { return it }
         return null
     }
+
+    /** Asking for the video itself: "Leo trailer", "Motha Rathiri full movie", "… interview". */
+    private val wantsVideo = Regex(
+        "\\b(trailer|teaser|movie|full movie|film|video|videos|interview|review|scene|scenes|comedy|speech|vlog|vlogs|" +
+            "podcast|news|explained|documentary|vs|versus)\\b"
+    )
+    private val filmOrSong = Regex(
+        "\\b(trailer|teaser|full movie|jukebox|video song|video songs|lyric|lyrics|lyrical|audio song|audio songs|" +
+            "song|songs|first single|single|bgm|ost|soundtrack|promo song|audio launch)\\b|பாடல்|பாட்டு"
+    )
+
+    /** At least 3 of the top 10 videos are trailers, video songs or jukeboxes: it's a film or a song. */
+    private fun isFilmOrSong(videos: List<Track>): Boolean =
+        videos.take(10).count { filmOrSong.containsMatchIn(normalize(it.title)) } >= 3
 
     /** YouTube videos (not YouTube Music) for a topic, best first. */
     private fun topVideos(q: String): Result? {

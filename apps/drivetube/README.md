@@ -150,7 +150,9 @@ on afterwards.
   request elsewhere ("this content is not available…").
 - **Song or video?** Ask for a song with **"paatu"**, **"songs"**, **"music"** or **"by" the singer**:
   "play Vaathi Coming paatu on Drive Tube", "play Vaathi Coming by Anirudh on Drive Tube", "Anirudh
-  songs", "gym music". (Google drops a single trailing "song" before Drive Tube hears it.) Without it, Drive Tube plays the best **YouTube video** on
+  songs", "gym music". (Google drops a trailing "song" before Drive Tube hears it.) A film or song
+  name on its own ("play Motha Rathiri on Drive Tube") also plays the songs, because YouTube's results
+  for it are trailers and video songs; say "trailer", "full movie" or "video" to get those instead. Without it, Drive Tube plays the best **YouTube video** on
   it as audio: "play Airbus vs Boeing on Drive Tube", "play podcast on women's struggle on Drive Tube".
   "Play music", "liked songs" and "downloads" still play your own lists.
 - **News in the car:** Google blocks "play … news" as video while driving. Say **"Play Tamil
