@@ -71,18 +71,18 @@ object Buddy {
     )
     /** Asking to start the buddy: "buddy", "open buddy", "pesalaam", "நண்பா". */
     private val startWords = Regex(
-        "(?U)\\b(learning buddy|my buddy|buddy|பட்டி|nanba|nanbaa|நண்பா|pesalaam|pesalam|பேசலாம்|" +
+        "\\b(learning buddy|my buddy|buddy|பட்டி|nanba|nanbaa|நண்பா|pesalaam|pesalam|பேசலாம்|" +
             "kathukalaam|kathukalam|கத்துக்கலாம்|let's talk|lets talk|talk to me|chat)\\b"
     )
     /** Tamil and Tanglish ways of asking something ("inflation na enna", "turbo pathi sollu"). */
     private val tamilAsk = Regex(
-        "(?U)(என்றால் என்ன|னா என்ன|ன்னா என்ன|\\bna enna\\b|\\bnna enna\\b|\\bnaa enna\\b|பத்தி சொல்லு|பற்றி சொல்லு|" +
+        "(என்றால் என்ன|னா என்ன|ன்னா என்ன|\\bna enna\\b|\\bnna enna\\b|\\bnaa enna\\b|பத்தி சொல்லு|பற்றி சொல்லு|" +
             "\\bpathi sollu|\\bpatthi sollu|explain pannu|விளக்கு|\\bvilakku\\b|sollikudu|sollikkudu|சொல்லிக்குடு|" +
             "சொல்லிக் கொடு|சொல்லிக்கொடு|எப்படி வேலை செய்யுது|eppadi work aagudhu|eppadi work aguthu|quiz pannu)"
     )
     private val stripLead = Regex("^(please |hey |ok |okay |play |start |open |ask )+")
     private val bye = Regex(
-        "(?U)^(stop|stop it|bye|bye bye|goodbye|good bye|that's all|thats all|enough|podhum|pothum|pothum da|போதும்|" +
+        "^(stop|stop it|bye|bye bye|goodbye|good bye|that's all|thats all|enough|podhum|pothum|pothum da|போதும்|" +
             "சரி bye|seri bye|sari bye|ok bye|okay bye|poitu varen|poittu varen|போயிட்டு வரேன்|நிறுத்து|niruthu|" +
             "stop pannu|thank you bye|thanks bye|exit|quit)( da| machan| மச்சான்| டா)?$"
     )
@@ -103,7 +103,7 @@ object Buddy {
     fun isJustStart(raw: String): Boolean {
         var q = stripLead.replace(VoiceCommands.normalize(raw), "")
         q = startWords.replace(q, " ")
-        q = Regex("(?U)\\b(on|in|from|with|to|the|my|a|drive ?tube|open|start|turn on|let's|lets|me|please|da|machan|மச்சான்)\\b").replace(q, " ")
+        q = Regex("\\b(on|in|from|with|to|the|my|a|drive ?tube|open|start|turn on|let's|lets|me|please|da|machan|மச்சான்)\\b").replace(q, " ")
         return q.isBlank()
     }
 
