@@ -62,16 +62,16 @@ object VoiceCommands {
             "commentary|cricket|match|live|documentary|lecture|class|explained|seithigal|seithikal|seithi|seydhigal)\\b|" +
             "செய்திகள்|செய்தி"
     )
-    /** A topic to learn about, not a song: "Airbus vs Boeing", "women's struggle", "how a turbo works". */
-    private val topic = Regex(
-        "\\b(vs|versus|how|why|explained|explainer|explain|review|comparison|compare|compared|difference|documentary|" +
-            "history|analysis|facts|tutorial|struggle|struggles|biography|podcast|podcasts|interview|interviews|" +
-            "lecture|debate|discussion|case study|truth|secret|secrets|mystery|crisis|economy|science)\\b"
+    /** Asking for music by name: "… song", "… songs", "… music", "paatu". */
+    private val musicWord = Regex(
+        "\\b(song|songs|music|track|tracks|album|albums|playlist|bgm|hits|paatu|paattu|paadal|paadalgal)\\b|பாட்டு|பாடல்"
     )
+    /** DriveTube's own lists work without saying "songs": "play my liked", "play downloads". */
+    private val ownLists = setOf(MusicStore.LIKED, MusicStore.DOWNLOADS, "foryou")
+
     private val liveWord = Regex("\\b(live|now live|live stream)\\b")
 
     private val everything = Regex("\\b(everything|anything|something|all|shuffle|random|surprise me|any)\\b")
-    private val videoWords = Regex("\\b(video|videos|youtube|you tube)\\b")
 
     fun normalize(raw: String): String =
         raw.lowercase().replace(Regex("[^\\p{L}\\p{M}\\p{N}' ]"), " ").replace(Regex("\\s+"), " ").trim()
@@ -87,6 +87,9 @@ object VoiceCommands {
     fun resolve(ctx: Context, raw: String): Result? {
         val q = normalize(raw)
         val offline = MusicPlayer.offlineNow(ctx)
+        // Songs only when asked for by name: "play Vaathi Coming song", "Anirudh songs", "gym music".
+        // Anything else ("Airbus vs Boeing", "podcast on women's struggle") is a YouTube video, as audio.
+        val wantsMusic = musicWord.containsMatchIn(q)
 
         // "play music", "shuffle everything", "play anything"
         if (rest(q).isEmpty() || rest(q, everything).isEmpty()) {
@@ -95,6 +98,7 @@ object VoiceCommands {
 
         // A built-in collection: "trending songs", "play my liked songs", "90s hits"
         for ((re, id) in collections) {
+            if (!wantsMusic && id !in ownLists) continue
             if (re.containsMatchIn(q) && rest(q, re).isEmpty()) {
                 val tracks = MusicStore.tracksOf(id)
                 if (tracks.isNotEmpty()) return Result(MusicStore.name(id).ifBlank { id }, Taste.freshOrder(tracks))
@@ -103,6 +107,7 @@ object VoiceCommands {
 
         // A genre / mood: "gym songs", "some love songs", "road trip music"
         for ((re, key) in moods) {
+            if (!wantsMusic) break
             if (re.containsMatchIn(q) && rest(q, re).isEmpty()) {
                 val id = "mood_$key"
                 if (!MusicStore.hasMood(key)) MusicStore.addMoods(listOf(key))
@@ -122,44 +127,20 @@ object VoiceCommands {
 
         if (offline) return offlineMatch(q)
 
-        // "Tamil news", "Tamil news live", "Sadhguru speech", "comedy": YouTube videos as audio.
-        if (spoken.containsMatchIn(q)) spokenContent(q)?.let { return it }
-
-        // "Airbus vs Boeing", "women's struggle": the best YouTube video on it, as audio.
-        if (topic.containsMatchIn(q)) topVideos(q)?.let { return it }
-
-        // "Vaathi Coming video", "play X on YouTube": a YouTube video as audio, then similar ones.
-        if (videoWords.containsMatchIn(q)) {
-            val search = rest(q, videoWords).ifBlank { q }
-            val first = runCatching { YouTubeMusic.searchVideos(search).items.firstOrNull()?.track }.getOrNull()
-            if (first != null) {
-                val more = runCatching { YouTubeMusic.related(first.id) }.getOrDefault(emptyList()).take(25)
-                return Result("YouTube: ${first.title}", listOf(first) + more)
-            }
+        if (!wantsMusic) {
+            // "Tamil news", "Tamil news live": today's bulletins or a live channel.
+            if (spoken.containsMatchIn(q)) spokenContent(q)?.let { return it }
+            // Everything else: the best YouTube videos on it, played as audio.
+            topVideos(q)?.let { return it }
         }
 
-        // Anything else: a song, artist, album or film. Top match first, then the other results.
-        val search = q.replace(Regex("\\b(play|please|on drive ?tube|drive ?tube|can you|could you)\\b"), " ").trim()
+        // A song, singer, album or film. Top match first, then the other results.
+        val search = q.replace(Regex("\\b(play|please|on drive ?tube|drive ?tube|can you|could you|song|songs|paatu|paattu|paadal)\\b|பாட்டு|பாடல்"), " ")
+            .replace(Regex("\\s+"), " ").trim().ifEmpty { q }
         val songs = runCatching { YouTubeMusic.searchSongs(search) }.getOrDefault(emptyList())
-        // Only when the song really is what was asked for (its name or singer has the words said):
-        // otherwise it's a topic, and a YouTube video fits better than an unrelated song.
-        if (songs.isNotEmpty() && matches(search, songs.first())) return Result(songs.first().title, songs)
-        topVideos(q)?.let { return it }
         if (songs.isNotEmpty()) return Result(songs.first().title, songs)
-        val videos = runCatching { YouTubeMusic.searchVideos(search).items.map { it.track } }.getOrDefault(emptyList())
-        if (videos.isNotEmpty()) return Result(videos.first().title, videos)
+        topVideos(q)?.let { return it }
         return null
-    }
-
-    private val small = setOf("the", "and", "for", "with", "from", "about", "your", "you", "our", "this", "that", "what", "on", "of", "in")
-
-    /** At least half of the words said appear in the song's name or singer. */
-    private fun matches(query: String, t: Track): Boolean {
-        val words = query.replace("'", "").split(" ").filter { it.length >= 3 && it !in small }
-        if (words.isEmpty()) return true
-        val text = normalize(t.title + " " + t.artist).replace("'", "")
-        val hits = words.count { w -> text.contains(w.removeSuffix("s")) }
-        return hits * 2 >= words.size
     }
 
     /** YouTube videos (not YouTube Music) for a topic, best first. */
