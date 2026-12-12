@@ -139,6 +139,7 @@ class GeminiLive(private val ctx: Context, private val events: Events) {
         val known = FALLBACK_MODELS.filter { found.isEmpty() || it in found }
         val others = found.filter { it !in known && (it.contains("live") || it.contains("native-audio")) }.sortedDescending()
         val list = (listOfNotNull(Prefs.geminiModel.takeIf { it.isNotBlank() && (it in found || found.isEmpty()) }) + known + others).distinct()
+        VoiceLog.add("Gemini models to try: ${list.take(4).joinToString()}" + if (found.isEmpty()) " (couldn't list the key's models)" else "")
         return list.ifEmpty { FALLBACK_MODELS }
     }
 
@@ -178,6 +179,7 @@ class GeminiLive(private val ctx: Context, private val events: Events) {
     private fun closed(socket: WebSocket, model: String, why: String) {
         if (ended || socket !== ws) return
         Log.w(TAG, "closed ($model): $why")
+        VoiceLog.add("Gemini connection closed ($model, ${if (ready) "after" else "before"} starting): ${why.trim().take(160)}")
         val wasReady = ready
         ready = false
         val w = why.lowercase()
@@ -221,6 +223,7 @@ class GeminiLive(private val ctx: Context, private val events: Events) {
             ready = true
             reconnects = 0
             if (Prefs.geminiModel != model) Prefs.geminiModel = model
+            if (reconnects == 0 && !greeted) VoiceLog.add("Gemini ready ($model)")
             lastSpeech = System.currentTimeMillis()
             mic.start()
             speaker.start()

@@ -161,6 +161,21 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            findPreference<Preference>("voice_log")?.setOnPreferenceClickListener {
+                val ctx = requireContext()
+                AlertDialog.Builder(ctx)
+                    .setTitle("Voice log (newest first)")
+                    .setMessage(VoiceLog.text())
+                    .setPositiveButton("Close", null)
+                    .setNeutralButton("Copy") { _, _ ->
+                        ctx.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText("DriveTube voice log", VoiceLog.text()))
+                        Toast.makeText(ctx, "Copied: paste it in the chat", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Clear") { _, _ -> VoiceLog.clear() }
+                    .show()
+                true
+            }
             findPreference<Preference>("talk_open")?.setOnPreferenceClickListener {
                 TalkActivity.open(requireContext())
                 true

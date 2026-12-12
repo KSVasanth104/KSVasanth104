@@ -149,12 +149,14 @@ class TalkService : Service() {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, notification("Connecting to Gemini…"), type)
         }.isSuccess
         if (!ok) {
+            VoiceLog.add("Talk: Android refused the microphone service")
             Talk.ended("Couldn't start the microphone. Open Talk on the phone and try again.")
             stopSelf()
             return START_NOT_STICKY
         }
         if (live != null) return START_NOT_STICKY
         Talk.began()
+        VoiceLog.add("Talk started, connecting to Gemini")
         holdAudio()
         live = GeminiLive(this, object : GeminiLive.Events {
             override fun onStatus(text: String) {
@@ -168,6 +170,7 @@ class TalkService : Service() {
 
             override fun onEnded(reason: String?) {
                 if (destroyed) return
+                VoiceLog.add("Talk ended" + (reason?.let { ": $it" } ?: " (goodbye)"))
                 live = null
                 Talk.ended(reason)
                 if (reason != null) say(reason) { finish() } else finish()

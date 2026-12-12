@@ -47,6 +47,12 @@
             app:key="android_auto_help"
             app:summary="DriveTube isn't in Android Auto, or not in its Customise launcher list? Tap for the one-time fix"
             app:title="Show DriveTube in Android Auto" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="voice_log"
+            app:summary="What happened with your recent car voice requests and Gemini chats. Send a screenshot when something doesn't work"
+            app:title="Voice log" />
     </PreferenceCategory>
 
     <PreferenceCategory

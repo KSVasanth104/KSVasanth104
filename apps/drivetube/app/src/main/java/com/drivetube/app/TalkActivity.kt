@@ -41,11 +41,16 @@ class TalkActivity : AppCompatActivity() {
         private const val REQ_MIC = 41
         private const val KEY_PAGE = "https://aistudio.google.com/apikey"
 
+        /** When the Talk screen last came up (elapsedRealtime), to check that a car request opened it. */
+        @Volatile var shownAt = 0L
+            private set
+
         fun open(ctx: Context, question: String? = null, fromCar: Boolean = false) {
-            ctx.startActivity(Intent(ctx, TalkActivity::class.java)
+            val i = Intent(ctx, TalkActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(EXTRA_QUESTION, question)
-                .putExtra(EXTRA_FROM_CAR, fromCar))
+                .putExtra(EXTRA_FROM_CAR, fromCar)
+            if (fromCar) OverlayLaunch.start(ctx, i) else ctx.startActivity(i)
         }
 
         /** Ready to talk from the car without touching the phone: a key and the microphone allowed. */
@@ -130,7 +135,9 @@ class TalkActivity : AppCompatActivity() {
     }
 
     private fun handle(intent: Intent?) {
+        shownAt = android.os.SystemClock.elapsedRealtime()
         fromCar = intent?.getBooleanExtra(EXTRA_FROM_CAR, false) ?: false
+        if (fromCar) VoiceLog.add("Talk screen opened on the phone")
         val q = intent?.getStringExtra(EXTRA_QUESTION)
         intent?.removeExtra(EXTRA_QUESTION)
         if (!Talk.active) begin(q)

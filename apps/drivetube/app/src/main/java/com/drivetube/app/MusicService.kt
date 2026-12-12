@@ -160,6 +160,7 @@ class MusicService : MediaLibraryService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) chosenAt = SystemClock.elapsedRealtime()
                 nudges = 0
                 if (mediaItem?.mediaId != refreshedLinkFor) refreshedLinkFor = null
                 learn(player, reason)
@@ -342,6 +343,8 @@ class MusicService : MediaLibraryService() {
     private fun signalBad(): Boolean = Prefs.offlineMode || !Net.isOnline(this) || Net.isWeak(this)
 
     private var phoneNoticeAt = 0L
+    /** When something new was asked for (a search, a voice request, a list). */
+    private var chosenAt = 0L
 
     /**
      * Weak or no signal and the current song isn't on the phone: play downloaded songs instead, chosen
@@ -356,6 +359,8 @@ class MusicService : MediaLibraryService() {
         val stuck = player.getMediaItemAt(idx).mediaId
         // Only songs: a live news stream or a talk keeps waiting for the signal.
         if (stuck.length != 11 || YouTubeMusic.isLive(stuck) || MusicCache.availableOffline(stuck)) return false
+        // Something just asked for (news, a podcast, a song) gets half a minute to load before it's replaced.
+        if (SystemClock.elapsedRealtime() - chosenAt < 30_000) return false
         // The next song in the queue is already on the phone: just play it first.
         val next = idx + 1
         if (!player.shuffleModeEnabled && next < n && MusicCache.availableOffline(player.getMediaItemAt(next).mediaId)) {
@@ -366,6 +371,7 @@ class MusicService : MediaLibraryService() {
         }
         val added = addPhoneSongs(player, idx)
         if (added == 0) return false
+        VoiceLog.add("Weak signal: switched to $added songs from the phone")
         if (!player.shuffleModeEnabled) player.moveMediaItem(idx, idx + added)
         player.seekTo(if (player.shuffleModeEnabled) idx + 1 else idx, 0)
         val now = SystemClock.elapsedRealtime()

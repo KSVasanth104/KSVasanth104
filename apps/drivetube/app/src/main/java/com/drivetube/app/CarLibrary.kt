@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -65,7 +66,10 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
             !Net.isOnline(ctx) -> "There's no signal for Gemini right now."
             else -> null
         }
-        if (problem != null) return voiceRequest(session) { spoken(problem) }
+        if (problem != null) {
+            VoiceLog.add("Talk not started: $problem")
+            return voiceRequest(session) { spoken(problem) }
+        }
         val player = session.player
         val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
             .filterNot { it.mediaId.startsWith(Speech.PREFIX) }
@@ -74,16 +78,22 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         val at = idx.coerceAtLeast(0)
         val pos = if (idx >= 0) player.currentPosition else C.TIME_UNSET
         val question = if (Gemini.isTalkStart(query)) null else query
-        runCatching { TalkActivity.open(ctx, question, fromCar = true) }
-        if (items.isNotEmpty()) {
-            return Futures.immediateFuture(MediaItemsWithStartPosition(items, at, pos))
+        val asked = SystemClock.elapsedRealtime()
+        TalkActivity.open(ctx, question, fromCar = true)
+        return voiceRequest(session) {
+            // Wait for the Talk screen to come up on the phone; Android can block it.
+            while (TalkActivity.shownAt < asked && SystemClock.elapsedRealtime() - asked < 4_000) Thread.sleep(200)
+            val queue = items.ifEmpty { Recommender.shuffleAll(ctx).map { TrackItems.build(it) } }
+            if (TalkActivity.shownAt >= asked) {
+                if (queue.isEmpty()) throw IllegalStateException("nothing to play")
+                MediaItemsWithStartPosition(queue, if (items.isEmpty()) 0 else at, if (items.isEmpty()) C.TIME_UNSET else pos)
+            } else {
+                VoiceLog.add("Talk screen didn't open on the phone (Android blocked it)")
+                val msg = Speech.toFile(ctx, "I couldn't open Gemini on the phone. Unlock the phone once, then ask again.")
+                    ?: throw IllegalStateException("talk blocked")
+                MediaItemsWithStartPosition(listOf(Speech.item(msg)) + queue, 0, C.TIME_UNSET)
+            }
         }
-        // Nothing queued: something to carry on with after the chat.
-        return worker.submit(Callable {
-            val tracks = Recommender.shuffleAll(ctx)
-            if (tracks.isEmpty()) throw IllegalStateException("nothing to play")
-            MediaItemsWithStartPosition(tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
-        })
     }
 
     /** Said out loud in the car instead of failing silently ("This content is not available"). */
@@ -238,14 +248,24 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     ): ListenableFuture<MediaItemsWithStartPosition> {
         val single = mediaItems.singleOrNull()
         val query = single?.requestMetadata?.searchQuery
+        if (query != null) VoiceLog.add("Car asked: \"$query\" (from ${controller.packageName})")
+        else if (single?.mediaId == TALK) VoiceLog.add("Car screen: Talk with Gemini tapped")
         // "Let's talk on DriveTube", or a question: Talk with Gemini, listening on the phone.
-        if (single != null && query != null && Gemini.isQuestion(query)) return talk(mediaSession, query)
+        if (single != null && query != null && Gemini.isQuestion(query)) {
+            VoiceLog.add("→ Talk with Gemini")
+            return talk(mediaSession, query)
+        }
         // "Hey Google, play … on DriveTube"
         if (single != null && query != null) {
             return voiceRequest(mediaSession) {
                 val r = runCatching { VoiceCommands.resolve(ctx, query) }
-                    .onFailure { android.util.Log.w("CarLibrary", "voice request failed: $query", it) }
+                    .onFailure {
+                        android.util.Log.w("CarLibrary", "voice request failed: $query", it)
+                        VoiceLog.add("→ search failed: ${it.javaClass.simpleName} ${it.message?.take(120)}")
+                    }
                     .getOrNull()
+                VoiceLog.add(if (r != null && r.tracks.isNotEmpty()) "→ playing ${r.label} (${r.tracks.size})"
+                    else "→ nothing found for \"$query\"" + if (MusicPlayer.offlineNow(ctx)) " (offline)" else "")
                 if (r != null && r.tracks.isNotEmpty()) {
                     MusicStore.putTracks(r.tracks)
                     MediaItemsWithStartPosition(r.tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)

@@ -8,6 +8,7 @@ class DriveTubeApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Prefs.init(this)
+        VoiceLog.init(this)
         Net.init(this)
         MusicStore.init(this)
         Taste.init(this)
