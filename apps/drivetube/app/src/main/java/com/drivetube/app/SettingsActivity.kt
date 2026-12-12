@@ -300,10 +300,10 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
             findPreference<Preference>(Prefs.KEY_BUDDY_LANGUAGE)?.setOnPreferenceChangeListener { _, value ->
-                if (value == "Tamil") {
+                if (value != "English") {
                     Toast.makeText(
                         requireContext(),
-                        "Tamil needs a Tamil voice: Phone settings › Text-to-speech › Google › Install voice data › Tamil",
+                        "Needs the Tamil voice: Phone settings › Text-to-speech › Google › Install voice data › Tamil",
                         Toast.LENGTH_LONG,
                     ).show()
                 }

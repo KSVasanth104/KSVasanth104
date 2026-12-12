@@ -73,7 +73,12 @@ object Prefs {
 
     val buddyKey: String get() = secrets.getString(KEY_BUDDY_KEY, "").orEmpty().trim()
     val buddyModel: String get() = sp.getString(KEY_BUDDY_MODEL, null)?.takeIf { it.isNotBlank() } ?: Buddy.MODEL_DEFAULT
-    val buddyLanguage: String get() = sp.getString(KEY_BUDDY_LANGUAGE, "English") ?: "English"
+    /** "Mix" (Tamil and English, the default), "English" or "Tamil". */
+    val buddyLanguage: String
+        get() = when (val v = sp.getString(KEY_BUDDY_LANGUAGE, "Mix")) {
+            "English", "Tamil" -> v
+            else -> "Mix"
+        }
     val buddyWeb: Boolean get() = sp.getBoolean(KEY_BUDDY_WEB, true)
     val buddyRate: Float get() = sp.getString(KEY_BUDDY_RATE, "1.0")?.toFloatOrNull() ?: 1.0f
 

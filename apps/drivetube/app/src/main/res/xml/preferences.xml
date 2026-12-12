@@ -71,7 +71,7 @@
         <Preference
             app:iconSpaceReserved="false"
             app:key="buddy_open"
-            app:summary="Talk about maths, physics, cars, countries, geography, politics, the economy, money, relationships or anything else. In the car: &quot;Hey Google, play a lesson on inflation on DriveTube&quot;."
+            app:summary="Talk about maths, physics, cars, countries, geography, politics, the economy, money, relationships or anything else. In the car, press the steering-wheel voice button and say &quot;open buddy on DriveTube&quot;, then just talk. It listens on the phone and answers through the car. Needs &quot;Display over other apps&quot; (Car autoplay, above) and the microphone allowed once."
             app:title="Open the learning buddy" />
 
         <EditTextPreference
@@ -95,8 +95,8 @@
             app:useSimpleSummaryProvider="true" />
 
         <ListPreference
-            app:defaultValue="English"
-            app:entries="@array/buddy_language_values"
+            app:defaultValue="Mix"
+            app:entries="@array/buddy_language_entries"
             app:entryValues="@array/buddy_language_values"
             app:iconSpaceReserved="false"
             app:key="buddy_language"

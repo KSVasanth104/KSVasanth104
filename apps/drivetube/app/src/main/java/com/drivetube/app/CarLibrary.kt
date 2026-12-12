@@ -190,6 +190,19 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
             else -> null
         }
         if (buddyQuestion != null) {
+            // Best: a hands-free chat through the phone's microphone, answered through the car.
+            val player = mediaSession.player
+            val musicOn = player.isPlaying && player.mediaItemCount > 0
+            if (Buddy.startOnPhone(ctx, buddyQuestion)) {
+                // Keep the music where it was (it pauses while we talk and resumes afterwards).
+                val keep = if (musicOn) (0 until player.mediaItemCount).map { player.getMediaItemAt(it) } else null
+                return if (keep != null) {
+                    Futures.immediateFuture(MediaItemsWithStartPosition(keep, player.currentMediaItemIndex, player.currentPosition))
+                } else {
+                    worker.submit(Callable { MediaItemsWithStartPosition(listOf(BuddyVoice.silenceItem()), 0, C.TIME_UNSET) })
+                }
+            }
+            // Otherwise: the answer plays like a track.
             return worker.submit(Callable {
                 MediaItemsWithStartPosition(BuddyVoice.answerItems(ctx, buddyQuestion), 0, C.TIME_UNSET)
             })

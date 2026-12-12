@@ -67,7 +67,7 @@ object VoiceCommands {
     private val videoWords = Regex("\\b(video|videos|youtube|you tube)\\b")
 
     fun normalize(raw: String): String =
-        raw.lowercase().replace(Regex("[^\\p{L}\\p{N}' ]"), " ").replace(Regex("\\s+"), " ").trim()
+        raw.lowercase().replace(Regex("[^\\p{L}\\p{M}\\p{N}' ]"), " ").replace(Regex("\\s+"), " ").trim()
 
     /** What's left after removing words like "play", "some", "songs". */
     private fun rest(q: String, remove: Regex? = null): String {
@@ -191,7 +191,7 @@ object VoiceCommands {
         }
         // "Teach me about black holes", "what is inflation", "quiz me": the learning buddy.
         if (Buddy.wants(raw)) {
-            BuddyActivity.open(activity, raw)
+            BuddyActivity.open(activity, raw.takeUnless { Buddy.isJustStart(it) }, handsFree = true)
             return
         }
         Toast.makeText(activity, "Finding \"$raw\"…", Toast.LENGTH_SHORT).show()

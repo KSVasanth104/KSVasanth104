@@ -34,6 +34,10 @@ object BuddyVoice {
     @Volatile var languageOk = true
         private set
 
+    /** Whether the phone has a Tamil voice (null until the speech engine has started). */
+    @Volatile var tamilVoice: Boolean? = null
+        private set
+
     lateinit var dir: File
         private set
 
@@ -41,7 +45,20 @@ object BuddyVoice {
         dir = File(ctx.cacheDir, "buddy").apply { mkdirs() }
     }
 
-    fun locale(): Locale = if (Prefs.buddyLanguage == "Tamil") Locale("ta", "IN") else Locale("en", "IN")
+    private val tamil = Locale("ta", "IN")
+
+    fun locale(): Locale = when {
+        Prefs.buddyLanguage == "English" -> Locale("en", "IN")
+        Prefs.buddyLanguage == "Mix" && tamilVoice == false -> Locale("en", "IN") // replies come in English letters then
+        else -> tamil
+    }
+
+    /** Blocking (off the main thread): starts the speech engine so [tamilVoice] is known. */
+    fun warmUp(ctx: Context) {
+        val ready = CountDownLatch(1)
+        whenReady(ctx) { ready.countDown() }
+        ready.await(10, TimeUnit.SECONDS)
+    }
 
     private fun whenReady(ctx: Context, cb: (TextToSpeech?) -> Unit) = main.post {
         when (state) {
@@ -59,6 +76,7 @@ object BuddyVoice {
             val t = tts
             state = if (status == TextToSpeech.SUCCESS && t != null) 2 else 3
             if (state == 2 && t != null) {
+                tamilVoice = t.isLanguageAvailable(tamil) >= TextToSpeech.LANG_AVAILABLE
                 t.setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -167,6 +185,36 @@ object BuddyVoice {
                     .build()
             )
             .build()
+
+    /** A moment of silence for the car's "now playing" while the chat runs on the phone. */
+    fun silenceItem(): MediaItem {
+        val f = File(dir, "silence.wav")
+        if (!f.exists()) {
+            val rate = 16000
+            val samples = rate // one second
+            val dataLen = samples * 2
+            val header = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+                put("RIFF".toByteArray()); putInt(36 + dataLen); put("WAVE".toByteArray())
+                put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(1); putInt(rate); putInt(rate * 2)
+                putShort(2); putShort(16)
+                put("data".toByteArray()); putInt(dataLen)
+            }.array()
+            f.writeBytes(header + ByteArray(dataLen))
+        }
+        return MediaItem.Builder()
+            .setMediaId(Buddy.PREFIX + f.name)
+            .setUri(Uri.fromFile(f))
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle("Learning buddy: talk now")
+                    .setArtist("Listening on your phone")
+                    .setArtworkUri(Uri.parse("android.resource://com.drivetube.app/${R.drawable.ic_school}"))
+                    .setIsPlayable(true)
+                    .setIsBrowsable(false)
+                    .build()
+            )
+            .build()
+    }
 
     /** For a queue item that lost its file link (e.g. after being handed over by a controller). */
     fun rebuild(item: MediaItem): MediaItem? {

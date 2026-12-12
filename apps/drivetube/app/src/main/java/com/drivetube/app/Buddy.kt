@@ -69,7 +69,23 @@ object Buddy {
         "^(continue|carry on|go on|keep going|more|next question|another one|another question|" +
             "the answer is|my answer is|i think it's|i think it is|i think|is it|yes|no|okay go on|ok go on)\\b"
     )
+    /** Asking to start the buddy: "buddy", "open buddy", "pesalaam", "நண்பா". */
+    private val startWords = Regex(
+        "(?U)\\b(learning buddy|my buddy|buddy|பட்டி|nanba|nanbaa|நண்பா|pesalaam|pesalam|பேசலாம்|" +
+            "kathukalaam|kathukalam|கத்துக்கலாம்|let's talk|lets talk|talk to me|chat)\\b"
+    )
+    /** Tamil and Tanglish ways of asking something ("inflation na enna", "turbo pathi sollu"). */
+    private val tamilAsk = Regex(
+        "(?U)(என்றால் என்ன|னா என்ன|ன்னா என்ன|\\bna enna\\b|\\bnna enna\\b|\\bnaa enna\\b|பத்தி சொல்லு|பற்றி சொல்லு|" +
+            "\\bpathi sollu|\\bpatthi sollu|explain pannu|விளக்கு|\\bvilakku\\b|sollikudu|sollikkudu|சொல்லிக்குடு|" +
+            "சொல்லிக் கொடு|சொல்லிக்கொடு|எப்படி வேலை செய்யுது|eppadi work aagudhu|eppadi work aguthu|quiz pannu)"
+    )
     private val stripLead = Regex("^(please |hey |ok |okay |play |start |open |ask )+")
+    private val bye = Regex(
+        "(?U)^(stop|stop it|bye|bye bye|goodbye|good bye|that's all|thats all|enough|podhum|pothum|pothum da|போதும்|" +
+            "சரி bye|seri bye|sari bye|ok bye|okay bye|poitu varen|poittu varen|போயிட்டு வரேன்|நிறுத்து|niruthu|" +
+            "stop pannu|thank you bye|thanks bye|exit|quit)( da| machan| மச்சான்| டா)?$"
+    )
     private val musicWords = Regex("\\b(song|songs|music|bgm|album|playlist|video|videos|movie songs?)\\b")
 
     fun hasKey() = Prefs.buddyKey.isNotBlank()
@@ -79,7 +95,56 @@ object Buddy {
         val q = stripLead.replace(VoiceCommands.normalize(raw), "").trim()
         if (q.isEmpty() || musicWords.containsMatchIn(q)) return false
         if (TOPICS.any { q == it.lowercase() || q == "${it.lowercase()} lesson" }) return true
-        return askWords.containsMatchIn(q) || (hasConversation && followWords.containsMatchIn(q))
+        return askWords.containsMatchIn(q) || startWords.containsMatchIn(q) || tamilAsk.containsMatchIn(q) ||
+            (hasConversation && followWords.containsMatchIn(q))
+    }
+
+    /** "buddy", "open buddy on DriveTube": start talking without a question yet. */
+    fun isJustStart(raw: String): Boolean {
+        var q = stripLead.replace(VoiceCommands.normalize(raw), "")
+        q = startWords.replace(q, " ")
+        q = Regex("(?U)\\b(on|in|from|with|to|the|my|a|drive ?tube|open|start|turn on|let's|lets|me|please|da|machan|மச்சான்)\\b").replace(q, " ")
+        return q.isBlank()
+    }
+
+    fun isBye(raw: String): Boolean = bye.matches(VoiceCommands.normalize(raw))
+
+    private val mixed get() = Prefs.buddyLanguage == "Mix"
+
+    /** What the buddy says when it starts listening. */
+    fun greeting(): String = when {
+        Prefs.buddyLanguage == "English" || (mixed && BuddyVoice.tamilVoice == false) -> listOf(
+            "Hey! I'm here. What shall we talk about today?",
+            "Hi! Bored of the drive? Ask me anything, maths, cars, money, whatever you like.",
+        ).random()
+        Prefs.buddyLanguage == "Tamil" -> listOf(
+            "வணக்கம்! இன்னைக்கு என்ன பேசலாம்?",
+            "சொல்லுங்க, எதைப் பத்தி தெரிஞ்சுக்கணும்?",
+        ).random()
+        else -> listOf(
+            "ஹே, சொல்லு! இன்னைக்கு என்ன பேசலாம்? Maths, cars, money, எதுனாலும் ok.",
+            "வா மச்சான், drive bore அடிக்குதா? ஏதாவது interesting ஆ பேசலாம். என்ன topic?",
+            "ஹலோ! நான் ready. என்ன கேக்கணும்னு தோணுது?",
+        ).random()
+    }
+
+    /** What the buddy says when it stops listening by itself. */
+    fun goodbye(): String = if (Prefs.buddyLanguage == "English" || (mixed && BuddyVoice.tamilVoice == false))
+        "Okay, I'll stop here. Call me any time. Drive safe!"
+    else "சரி, நான் இங்கயே இருக்கேன். வேணும்னா கூப்பிடு. Drive safe!"
+
+    /**
+     * Opens the hands-free chat on the phone (it can open itself thanks to "Display over other apps").
+     * Returns false when Android won't allow that.
+     */
+    fun startOnPhone(ctx: Context, request: String?): Boolean {
+        if (!android.provider.Settings.canDrawOverlays(ctx)) return false
+        return try {
+            BuddyActivity.open(ctx, request?.takeUnless { isJustStart(it) }, handsFree = true)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /** What to ask when a topic is picked on a screen. */
@@ -118,12 +183,23 @@ object Buddy {
         }
     }
 
-    private fun languageRule(): String = when (Prefs.buddyLanguage) {
-        "Tamil" -> "Reply in Tamil, written in Tamil script so a Tamil voice can read it naturally. " +
+    private val chennaiStyle =
+        "Talk like a friendly guy from Chennai in his late twenties chatting with a close friend: casual, warm, a bit of " +
+            "humour, in the natural mix of Tamil and English that young Tamil people use every day. Tamil carries the " +
+            "conversation and the feelings (for example சரி, அப்படியா, புரியுதா, சூப்பர், பாரு, என்ன சொல்ற); English " +
+            "carries technical words, names and terms (GDP, engine, interest rate, inflation, EMI). Keep sentences short " +
+            "and spoken. Don't overdo slang: use மச்சான் or டா at most once in a reply, and not in every reply. Casual " +
+            "tone never means sloppy facts."
+
+    private fun languageRule(): String = when {
+        Prefs.buddyLanguage == "Tamil" -> "Reply in Tamil, written in Tamil script so a Tamil voice can read it naturally. " +
             "Keep common English technical words (like GDP, engine, interest rate) in English."
-        "Tanglish" -> "Reply in Tanglish: mostly simple English with natural Tamil words and phrases " +
-            "written in English letters, the way friends in Chennai talk."
-        else -> "Reply in clear, simple English. Indian English is welcome."
+        Prefs.buddyLanguage == "English" -> "Reply in clear, simple English. Indian English is welcome."
+        BuddyVoice.tamilVoice == false -> "$chennaiStyle Write the Tamil words in English letters (like " +
+            "\"seri, puriyudha, semma\"), because an English voice reads your reply aloud."
+        else -> "$chennaiStyle Write every Tamil word in Tamil script and every English word in English letters, " +
+            "because a Tamil voice reads your reply aloud and needs Tamil script to pronounce Tamil properly. Never " +
+            "write Tamil words in English letters."
     }
 
     private fun systemPrompt(): String = """
@@ -145,6 +221,8 @@ object Buddy {
 
         Relationships: be kind, practical and non-judgemental; listen first and ask before advising. If someone sounds in crisis or unsafe, gently encourage them to talk to someone they trust, or to call Tele-MANAS on 14416 in India, and suggest they pull over safely if they are upset.
 
+        Their words reach you through speech recognition, so expect mistakes and odd spellings, especially in Tamil or mixed Tamil and English. Work out what they most likely meant, and ask briefly only if you really can't tell.
+
         They are driving. Never ask them to read, write, look at anything or work things out on paper. Keep calculations simple enough to follow by ear.
 
         ${languageRule()}
@@ -158,6 +236,8 @@ object Buddy {
      */
     fun ask(ctx: Context, question: String): Answer {
         val q = question.trim()
+        // The reply's style depends on whether the phone can speak Tamil.
+        if (BuddyVoice.tamilVoice == null) BuddyVoice.warmUp(ctx)
         if (!hasKey()) {
             return Answer(q, "To talk with your learning buddy, add an Anthropic API key in DriveTube settings, under Learning buddy.", false)
         }

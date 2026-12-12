@@ -4,15 +4,19 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.View
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -24,18 +28,24 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import java.util.concurrent.Executors
 
 /**
- * Talk with the learning buddy, hands-free: it answers out loud, then listens for your reply.
- * Say "stop" or "bye" to finish. Music pauses while you talk and comes back afterwards.
+ * Talk with the learning buddy, hands-free: it answers out loud (through the car over Bluetooth or
+ * Android Auto), then listens on the phone's microphone for your reply. Say "bye" or "podhum" to finish.
+ * Music pauses while you talk and comes back afterwards.
+ *
+ * Opened from the app, or by voice from the steering wheel ("Hey Google, open buddy on DriveTube"),
+ * in which case it comes up even over the lock screen and starts by saying hello.
  */
 class BuddyActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_QUESTION = "question"
+        const val EXTRA_HANDS_FREE = "hands_free"
 
-        fun open(ctx: Context, question: String? = null) {
+        fun open(ctx: Context, question: String? = null, handsFree: Boolean = false) {
             ctx.startActivity(
                 Intent(ctx, BuddyActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(EXTRA_HANDS_FREE, handsFree)
                     .apply { question?.let { putExtra(EXTRA_QUESTION, it) } }
             )
         }
@@ -51,15 +61,29 @@ class BuddyActivity : AppCompatActivity() {
     private var busy = false
     private var listening = false
     private var misses = 0
-    private var musicWasPlaying = false
     private var finished = false
+    private var fromCar = false
+    private var focus: AudioFocusRequest? = null
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) listen() else setStatus("Microphone permission is needed to talk. You can still tap a topic.")
     }
 
+    /** Asked the first time the buddy is opened on the phone, so it never has to ask while driving. */
+    private val micUpFront = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) setStatus("Allow the microphone so the buddy can hear you, also in the car.")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Come up over the lock screen when started from the car.
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
         setContentView(R.layout.activity_buddy)
         supportActionBar?.title = "Learning buddy"
         status = findViewById(R.id.buddy_status)
@@ -92,8 +116,14 @@ class BuddyActivity : AppCompatActivity() {
 
         if (!Buddy.hasKey()) {
             showKeyHelp()
-        } else if (!handleIntent(intent) && !Buddy.hasConversation) {
+            if (intent?.getBooleanExtra(EXTRA_HANDS_FREE, false) == true) {
+                speakThen("To talk with your buddy, first add your Anthropic key in DriveTube settings.") {}
+            }
+        } else if (!handleIntent(intent)) {
             setStatus("Pick a topic or tap Talk and ask anything. Say \"bye\" when you're done.")
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                micUpFront.launch(Manifest.permission.RECORD_AUDIO)
+            }
         }
     }
 
@@ -103,16 +133,29 @@ class BuddyActivity : AppCompatActivity() {
     }
 
     private fun handleIntent(i: Intent?): Boolean {
-        val q = i?.getStringExtra(EXTRA_QUESTION)?.takeIf { it.isNotBlank() } ?: return false
+        if (i == null) return false
+        val q = i.getStringExtra(EXTRA_QUESTION)?.takeIf { it.isNotBlank() }
+        val hands = i.getBooleanExtra(EXTRA_HANDS_FREE, false)
         i.removeExtra(EXTRA_QUESTION)
-        ask(q)
-        return true
+        i.removeExtra(EXTRA_HANDS_FREE)
+        if (hands) {
+            fromCar = true
+            handsFree.isChecked = true
+        }
+        return when {
+            q != null -> { ask(q); true }
+            hands -> { greet(); true }
+            else -> false
+        }
     }
 
     override fun onDestroy() {
         recognizer?.destroy()
         recognizer = null
-        if (!finished) BuddyVoice.stop()
+        if (!finished) {
+            BuddyVoice.stop()
+            releaseFocus()
+        }
         super.onDestroy()
     }
 
@@ -129,11 +172,47 @@ class BuddyActivity : AppCompatActivity() {
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
     }
 
-    private fun pauseMusic() {
-        val c = MusicPlayer.controller
-        if (c?.isPlaying == true) {
-            musicWasPlaying = true
-            MusicPlayer.pause()
+    // ---- Sharing the speakers with music ----
+
+    /** Music (ours or another app's) pauses while we talk, and resumes by itself afterwards. */
+    private fun takeFocus() {
+        if (focus != null) return
+        val am = getSystemService(AudioManager::class.java) ?: return
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            .setOnAudioFocusChangeListener { }
+            .build()
+        if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = req
+        else MusicPlayer.pause()
+    }
+
+    private fun releaseFocus() {
+        val req = focus ?: return
+        focus = null
+        getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(req)
+    }
+
+    private fun speakThen(text: String, then: (Boolean) -> Unit) {
+        takeFocus()
+        BuddyVoice.speak(this, text) { ok -> if (!isDestroyed) then(ok) }
+    }
+
+    private fun greet() {
+        finished = false
+        bg.execute {
+            BuddyVoice.warmUp(applicationContext) // so the greeting is in the right language
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val hello = Buddy.greeting()
+                addLine("Buddy", hello)
+                setStatus("Speaking…")
+                speakThen(hello) { if (!finished) listen() }
+            }
         }
     }
 
@@ -144,9 +223,9 @@ class BuddyActivity : AppCompatActivity() {
         if (!Buddy.hasKey()) { showKeyHelp(); return }
         stopListening()
         BuddyVoice.stop()
-        pauseMusic()
-        val q = VoiceCommands.normalize(question)
-        if (Regex("^(stop|bye|bye bye|goodbye|good bye|that's all|thats all|thank you bye|thanks bye|ok bye|okay bye|exit|quit)$").matches(q)) {
+        takeFocus()
+        if (Buddy.isBye(question)) {
+            addLine("You", shown)
             finishTalk(sayBye = true)
             return
         }
@@ -162,12 +241,13 @@ class BuddyActivity : AppCompatActivity() {
                 talk.isEnabled = true
                 if (isDestroyed) return@runOnUiThread
                 addLine("Buddy", a.text)
-                if (!BuddyVoice.languageOk && Prefs.buddyLanguage == "Tamil") {
-                    Toast.makeText(this, "No Tamil voice on this phone: install it in Settings › Text-to-speech", Toast.LENGTH_LONG).show()
+                if (BuddyVoice.tamilVoice == false && Prefs.buddyLanguage != "English") {
+                    setStatus("No Tamil voice on this phone: Settings › Text-to-speech › Install voice data › Tamil")
+                } else {
+                    setStatus("Speaking… (tap Talk to interrupt)")
                 }
-                setStatus("Speaking… (tap Talk to interrupt)")
-                BuddyVoice.speak(this, a.text) { completed ->
-                    if (isDestroyed || finished) return@speak
+                speakThen(a.text) { completed ->
+                    if (finished) return@speakThen
                     if (completed && a.ok && handsFree.isChecked) listen()
                     else setStatus("Tap Talk to reply, or pick a topic.")
                 }
@@ -179,17 +259,17 @@ class BuddyActivity : AppCompatActivity() {
         finished = true
         stopListening()
         BuddyVoice.stop()
-        val resume = {
-            if (musicWasPlaying) {
-                musicWasPlaying = false
-                MusicPlayer.controller?.play()
-            }
+        val done = {
+            releaseFocus()
+            if (fromCar) finish() // back to whatever was on the phone
         }
         if (sayBye) {
-            addLine("Buddy", "Bye! Drive safe.")
-            BuddyVoice.speak(this, "Bye! Drive safe.") { resume() }
+            val line = Buddy.goodbye()
+            addLine("Buddy", line)
+            takeFocus()
+            BuddyVoice.speak(this, line) { done() }
         } else {
-            resume()
+            done()
         }
         setStatus("Paused. Tap Talk or a topic to carry on.")
     }
@@ -206,7 +286,7 @@ class BuddyActivity : AppCompatActivity() {
             setStatus("Speech recognition isn't available on this phone (install or update the Google app).")
             return
         }
-        pauseMusic()
+        takeFocus()
         val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) { setStatus("Listening…") }
@@ -220,11 +300,18 @@ class BuddyActivity : AppCompatActivity() {
             override fun onError(error: Int) {
                 listening = false
                 talk.text = "Talk"
+                if (finished) return
                 val noSpeech = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-                if (noSpeech && handsFree.isChecked && !finished && misses++ < 1) {
+                // In the car, keep waiting a little longer for an answer before giving up.
+                if (noSpeech && handsFree.isChecked && misses++ < (if (fromCar) 3 else 1)) {
                     listen()
+                    return
+                }
+                misses = 0
+                if (fromCar) {
+                    finishTalk(sayBye = true)
                 } else {
-                    misses = 0
+                    releaseFocus()
                     setStatus(if (noSpeech) "Didn't catch that. Tap Talk when you're ready." else "Couldn't listen (error $error). Tap Talk to try again.")
                 }
             }
@@ -237,12 +324,20 @@ class BuddyActivity : AppCompatActivity() {
                 if (heard.isBlank()) setStatus("Didn't catch that. Tap Talk to try again.") else ask(heard)
             }
         })
-        val lang = if (Prefs.buddyLanguage == "Tamil") "ta-IN" else "en-IN"
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
             .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+        when (Prefs.buddyLanguage) {
+            "English" -> i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            "Tamil" -> i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ta-IN")
+            else -> {
+                // Tamil and English mixed: Tamil first, and let newer phones switch between the two mid-chat.
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ta-IN")
+                i.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                i.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, arrayListOf("ta-IN", "en-IN"))
+            }
+        }
         listening = true
         talk.text = "Listening… (tap to stop)"
         r.startListening(i)

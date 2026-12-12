@@ -118,14 +118,20 @@ news, rates), and keeps politics balanced. Answers come from Claude, Anthropic's
   per web search. Sonnet 5.5 and Haiku 5.5 are quicker and cheaper. Settings shows an estimate of
   this month's spending; set a monthly limit in the Anthropic console if you like. The key is kept
   out of phone backups.
-- **In the car (Android Auto):** "Hey Google, play a lesson on inflation on DriveTube", "…play
-  explain how a turbocharger works on DriveTube", "…play tell me more on DriveTube", "…play quiz me
-  on DriveTube". Or browse *Learning buddy* on the car screen and tap a topic. The answer plays like a
-  track (it takes a few seconds to think).
-- **On the phone:** the cap icon on Home opens a hands-free chat: tap a topic or *Talk*, listen, and
-  answer back; it keeps listening until you say "bye". Music pauses and comes back afterwards.
-- *Buddy speaks*: English, Tanglish or Tamil (Tamil needs the Tamil voice installed in the phone's
-  text-to-speech settings). Speaking speed is adjustable.
+- **In the car:** press the steering-wheel voice button and say "open buddy on DriveTube" (or
+  "play buddy on DriveTube"). The buddy opens on the phone (even when it's locked), says hello, and
+  from then on you just talk: it listens on the phone's microphone and answers through the car
+  speakers, over Bluetooth or Android Auto. Say "bye" or "podhum" to finish; your music comes back.
+  You can also start with a question: "Hey Google, play explain how a turbo works on DriveTube".
+  This needs *Display over other apps* (Settings › Car autoplay) and the microphone allowed once (open
+  the buddy on the phone the first time). Without them, the answer plays like a track instead.
+  Topics are also in the *Learning buddy* folder on the Android Auto screen.
+- **How it talks:** by default like a friend from Chennai, in everyday Tamil and English mixed
+  ("Inflation னா basically உன் பணத்தோட value குறையுது…"). It understands you in Tamil, English or
+  both mixed. It's read aloud by the phone's Tamil voice: install it once in Phone settings ›
+  Text-to-speech › Google › Install voice data › Tamil (without it, the buddy uses English letters and
+  the English voice). *Buddy speaks* can also be set to English or pure Tamil, and the speed changed.
+- **On the phone:** the cap icon on Home opens the same chat: tap a topic or *Talk*.
 - It can be wrong sometimes, so double-check anything important. Money answers are general
   education, not personal financial advice.
 

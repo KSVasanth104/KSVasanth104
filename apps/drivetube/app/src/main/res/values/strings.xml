@@ -76,9 +76,14 @@
         <item>claude-sonnet-5-5</item>
         <item>claude-haiku-5-5</item>
     </string-array>
-    <string-array name="buddy_language_values">
+    <string-array name="buddy_language_entries">
+        <item>Tamil + English mix (Chennai style)</item>
         <item>English</item>
-        <item>Tanglish</item>
+        <item>Pure Tamil</item>
+    </string-array>
+    <string-array name="buddy_language_values">
+        <item>Mix</item>
+        <item>English</item>
         <item>Tamil</item>
     </string-array>
     <string-array name="buddy_rate_entries">
