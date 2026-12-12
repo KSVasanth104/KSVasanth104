@@ -101,7 +101,7 @@ object Speech {
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(title)
-                    .setArtist("DriveTube")
+                    .setArtist("Drive Tube")
                     .setArtworkUri(Uri.parse("android.resource://com.drivetube.app/${R.drawable.ic_music_note}"))
                     .setIsPlayable(true)
                     .setIsBrowsable(false)

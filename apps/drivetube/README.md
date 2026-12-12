@@ -145,6 +145,9 @@ on afterwards.
   steering-wheel voice button and say **"Play Gemini podcast on DriveTube"** ("Play nanba podcast on
   DriveTube" works too). Google Assistant refuses plain "play Gemini" because it isn't music, but
   passes podcasts to DriveTube. Gemini says hello and listens; then ask anything.
+- **The app is called "Drive Tube" (two words)**, because that's how Google hears it. Say
+  "…on Drive Tube" naturally; the old one-word "DriveTube" didn't match, so Google sometimes sent the
+  request elsewhere ("this content is not available…").
 - **News in the car:** Google blocks "play … news" as video while driving. Say **"Play Tamil
   seithigal on DriveTube"** or **"Play Tamil news podcast on DriveTube"** instead.
 - **On the phone:** the ✦ button on Home, a question asked to DriveTube's microphone, or

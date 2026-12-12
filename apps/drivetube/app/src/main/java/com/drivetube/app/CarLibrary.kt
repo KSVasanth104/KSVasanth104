@@ -166,7 +166,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         browser: MediaSession.ControllerInfo,
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> =
-        Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "DriveTube"), params))
+        Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Drive Tube"), params))
 
     override fun onGetChildren(
         session: MediaLibrarySession,
@@ -194,7 +194,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> {
         val item = when {
-            mediaId == ROOT -> folder(ROOT, "DriveTube")
+            mediaId == ROOT -> folder(ROOT, "Drive Tube")
             mediaId == EVERYTHING -> rootChildren().first()
             mediaId == TALK -> talkItem()
             mediaId.startsWith(COLLECTION) -> folder(mediaId, MusicStore.name(mediaId.removePrefix(COLLECTION)))
