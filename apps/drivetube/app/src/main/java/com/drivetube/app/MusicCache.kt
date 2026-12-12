@@ -225,7 +225,7 @@ object TrackItems {
     }
 
     fun rebuild(item: MediaItem): MediaItem {
-        if (item.mediaId.startsWith(Buddy.PREFIX)) return BuddyVoice.rebuild(item) ?: item
+        if (item.mediaId.startsWith(Speech.PREFIX)) return Speech.rebuild(item) ?: item
         return build(MusicStore.track(item.mediaId) ?: toTrack(item))
     }
 

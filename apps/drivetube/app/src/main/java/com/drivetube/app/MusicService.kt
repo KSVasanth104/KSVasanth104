@@ -391,8 +391,8 @@ class MusicService : MediaLibraryService() {
     private fun saveQueue(player: Player) {
         val count = player.mediaItemCount
         if (count == 0) return
-        // Learning-buddy answers aren't kept: the last music queue stays saved for later.
-        if ((0 until count).any { player.getMediaItemAt(it).mediaId.startsWith(Buddy.PREFIX) }) return
+        // Spoken messages aren't kept: the last music queue stays saved for later.
+        if ((0 until count).any { player.getMediaItemAt(it).mediaId.startsWith(Speech.PREFIX) }) return
         val from = (player.currentMediaItemIndex - 50).coerceAtLeast(0)
         val to = (from + 300).coerceAtMost(count)
         val tracks = (from until to).map { TrackItems.toTrack(player.getMediaItemAt(it)) }

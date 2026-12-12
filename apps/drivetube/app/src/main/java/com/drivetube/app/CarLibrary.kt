@@ -54,9 +54,8 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
 
     /** Said out loud in the car instead of failing silently ("This content is not available"). */
     private fun spoken(text: String): MediaItemsWithStartPosition {
-        val files = BuddyVoice.toFiles(ctx, text)
-        if (files.isEmpty()) throw IllegalStateException(text)
-        return MediaItemsWithStartPosition(files.mapIndexed { i, f -> BuddyVoice.item(f, "DriveTube", i, files.size) }, 0, C.TIME_UNSET)
+        val file = Speech.toFile(ctx, text) ?: throw IllegalStateException(text)
+        return MediaItemsWithStartPosition(listOf(Speech.item(file)), 0, C.TIME_UNSET)
     }
 
     /** "Play" with nothing queued (a voice "play", the car's play button): what was playing last time. */
@@ -82,36 +81,6 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         const val ROOT = "root"
         const val EVERYTHING = "a:everything"
         const val COLLECTION = "c:"
-        const val LEARN = "l:buddy"
-    }
-
-    /** A car-screen item that asks the learning buddy something when played. */
-    private fun askItem(prompt: String, title: String, subtitle: String? = null) =
-        MediaItem.Builder()
-            .setMediaId(Buddy.ASK + prompt)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setSubtitle(subtitle)
-                    .setArtist("Learning buddy")
-                    .setIsBrowsable(false)
-                    .setIsPlayable(true)
-                    .setMediaType(MediaMetadata.MEDIA_TYPE_PODCAST_EPISODE)
-                    .setArtworkUri(Uri.parse("android.resource://${ctx.packageName}/${R.drawable.ic_school}"))
-                    .build()
-            )
-            .build()
-
-    private fun learnChildren(): List<MediaItem> {
-        val out = mutableListOf<MediaItem>()
-        if (Buddy.hasConversation) {
-            out += askItem("Tell me more about that.", "Tell me more", "Carry on from the last answer")
-            out += askItem("Quiz me on what we just talked about. One question at a time.", "Quiz me", "On what we just talked about")
-        }
-        Buddy.TOPICS.forEach { out += askItem(Buddy.topicPrompt(it), it) }
-        out += askItem(Buddy.topicPrompt("Surprise me"), "Surprise me", "A topic you might enjoy")
-        if (Buddy.hasConversation) out += askItem("new topic", "New topic", "Start a fresh conversation")
-        return out
     }
 
     private fun folder(id: String, title: String, subtitle: String? = null, playable: Boolean = false) =
@@ -137,7 +106,6 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         out += folder(COLLECTION + MusicStore.LIKED, "Liked songs")
         out += folder(COLLECTION + MusicStore.DOWNLOADS, "Downloaded", "Plays without signal")
         out += folder(COLLECTION + MusicStore.RECENT, "Recently played")
-        out += folder(LEARN, "Learning buddy", "Talk and learn on the drive")
         return out
     }
 
@@ -161,7 +129,6 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
         val items = when {
             parentId == ROOT -> rootChildren()
-            parentId == LEARN -> learnChildren()
             parentId.startsWith(COLLECTION) -> {
                 val id = parentId.removePrefix(COLLECTION)
                 lastParent = id
@@ -180,8 +147,6 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         val item = when {
             mediaId == ROOT -> folder(ROOT, "DriveTube")
             mediaId == EVERYTHING -> rootChildren().first()
-            mediaId == LEARN -> folder(LEARN, "Learning buddy")
-            mediaId.startsWith(Buddy.ASK) -> mediaId.removePrefix(Buddy.ASK).let { askItem(it, it) }
             mediaId.startsWith(COLLECTION) -> folder(mediaId, MusicStore.name(mediaId.removePrefix(COLLECTION)))
             else -> MusicStore.track(mediaId)?.let { TrackItems.build(it) }
         }
@@ -201,10 +166,8 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> {
         worker.execute {
-            // Questions go to the learning buddy first; music matches follow.
-            val ask = if (Buddy.wants(query)) listOf(askItem(query, "Ask buddy: $query", "Tap to hear the answer")) else emptyList()
             val r = runCatching { VoiceCommands.resolve(ctx, query) }.getOrNull()
-            val items = ask + (r?.tracks?.take(50)?.map { TrackItems.build(it) } ?: emptyList())
+            val items = r?.tracks?.take(50)?.map { TrackItems.build(it) } ?: emptyList()
             synchronized(results) { results[query] = items }
             MusicStore.putTracks(r?.tracks ?: emptyList())
             session.notifySearchResultChanged(browser, query, items.size, params)
@@ -235,29 +198,9 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     ): ListenableFuture<MediaItemsWithStartPosition> {
         val single = mediaItems.singleOrNull()
         val query = single?.requestMetadata?.searchQuery
-        // The learning buddy: a topic picked on the car screen, or "Hey Google, play a lesson on inflation on DriveTube".
-        val buddyQuestion = when {
-            single?.mediaId?.startsWith(Buddy.ASK) == true -> single.mediaId.removePrefix(Buddy.ASK)
-            single != null && query != null && Buddy.wants(query) -> query
-            else -> null
-        }
-        if (buddyQuestion != null) {
-            // Best: a hands-free chat through the phone's microphone, answered through the car.
-            val player = mediaSession.player
-            val musicOn = player.isPlaying && player.mediaItemCount > 0
-            if (Buddy.startOnPhone(ctx, buddyQuestion)) {
-                // Keep the music where it was (it pauses while we talk and resumes afterwards).
-                val keep = if (musicOn) (0 until player.mediaItemCount).map { player.getMediaItemAt(it) } else null
-                return if (keep != null) {
-                    Futures.immediateFuture(MediaItemsWithStartPosition(keep, player.currentMediaItemIndex, player.currentPosition))
-                } else {
-                    worker.submit(Callable { MediaItemsWithStartPosition(listOf(BuddyVoice.silenceItem()), 0, C.TIME_UNSET) })
-                }
-            }
-            // Otherwise: the answer plays like a track.
-            return voiceRequest(mediaSession) {
-                MediaItemsWithStartPosition(BuddyVoice.answerItems(ctx, buddyQuestion), 0, C.TIME_UNSET)
-            }
+        // A question ("what is inflation on DriveTube"): Gemini in Android Auto answers those.
+        if (single != null && query != null && Gemini.isQuestion(query)) {
+            return voiceRequest(mediaSession) { spoken(Gemini.CAR_HINT) }
         }
         // "Hey Google, play … on DriveTube"
         if (single != null && query != null) {
@@ -300,7 +243,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         mediaItems: MutableList<MediaItem>,
     ): ListenableFuture<MutableList<MediaItem>> =
         Futures.immediateFuture(
-            mediaItems.filter { it.mediaId.length == 11 || it.localConfiguration != null || it.mediaId.startsWith(Buddy.PREFIX) }
+            mediaItems.filter { it.mediaId.length == 11 || it.localConfiguration != null || it.mediaId.startsWith(Speech.PREFIX) }
                 .map { TrackItems.rebuild(it) }
                 .filter { it.localConfiguration != null }
                 .toMutableList()

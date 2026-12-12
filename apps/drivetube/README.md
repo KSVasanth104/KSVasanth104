@@ -125,34 +125,15 @@ then **Test it now**.
 - In the app, the **microphone** on Home understands the same requests, plus "next", "pause",
   "resume" and "previous".
 
-## Learning buddy
-A friend to talk with on the drive about maths, physics, cars, countries, geography, politics, the
-economy, money, relationships, or anything else. It answers out loud, remembers the conversation
-("tell me more", "give me an example", "quiz me"), checks the web for things that change (prices,
-news, rates), and keeps politics balanced. Answers come from Claude, Anthropic's AI.
-
-- **Setup (once):** create a key at console.anthropic.com (sign up › Billing › add some credit ›
-  API keys › Create key), then paste it in Settings › *Learning buddy* › *Anthropic API key*. You pay
-  Anthropic as you go: roughly ₹1–3 a question with the default model (Claude Opus 5.5), about ₹1
-  per web search. Sonnet 5.5 and Haiku 5.5 are quicker and cheaper. Settings shows an estimate of
-  this month's spending; set a monthly limit in the Anthropic console if you like. The key is kept
-  out of phone backups.
-- **In the car:** press the steering-wheel voice button and say "open buddy on DriveTube" (or
-  "play buddy on DriveTube"). The buddy opens on the phone (even when it's locked), says hello, and
-  from then on you just talk: it listens on the phone's microphone and answers through the car
-  speakers, over Bluetooth or Android Auto. Say "bye" or "podhum" to finish; your music comes back.
-  You can also start with a question: "Hey Google, play explain how a turbo works on DriveTube".
-  This needs *Display over other apps* (Settings › Car autoplay) and the microphone allowed once (open
-  the buddy on the phone the first time). Without them, the answer plays like a track instead.
-  Topics are also in the *Learning buddy* folder on the Android Auto screen.
-- **How it talks:** by default like a friend from Chennai, in everyday Tamil and English mixed
-  ("Inflation னா basically உன் பணத்தோட value குறையுது…"). It understands you in Tamil, English or
-  both mixed. It's read aloud by the phone's Tamil voice: install it once in Phone settings ›
-  Text-to-speech › Google › Install voice data › Tamil (without it, the buddy uses English letters and
-  the English voice). *Buddy speaks* can also be set to English or pure Tamil, and the speed changed.
-- **On the phone:** the cap icon on Home opens the same chat: tap a topic or *Talk*.
-- It can be wrong sometimes, so double-check anything important. Money answers are general
-  education, not personal financial advice.
+## Questions on the drive: Gemini
+General-knowledge questions (maths, physics, cars, countries, money…) go to Google Gemini, which
+answers out loud and is included free with Android.
+- **In the car:** Gemini is built into Android Auto. Hold the steering-wheel voice button and ask, or
+  say **"Hey Google, let's talk"** for a back-and-forth conversation (Gemini Live; it's reaching
+  Android Auto in stages, so it may not be on every phone yet). If you ask a question "on DriveTube"
+  by mistake, DriveTube tells you this out loud.
+- **On the phone:** the ✦ button on Home opens Gemini listening, and so does a question asked to
+  DriveTube's microphone. Settings › *Ask Gemini* does the same.
 
 ## Ad-free browser
 ⋮ › *Ad-free web browser*. Blocks ad/tracker servers on every site, removes and skips YouTube ads,

@@ -14,19 +14,16 @@
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- Learning buddy: hands-free conversation in the app -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
-    <!-- Speech recognition and text-to-speech engines the learning buddy uses (Android 11+ needs these listed) -->
+    <!-- The text-to-speech engine for spoken messages in the car (Android 11+ needs it listed) -->
     <queries>
-        <intent>
-            <action android:name="android.speech.RecognitionService" />
-        </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <!-- Android Auto, to open its settings from Settings › Show DriveTube in Android Auto -->
         <package android:name="com.google.android.projection.gearhead" />
+        <!-- Gemini, for questions (the Gemini button) -->
+        <package android:name="com.google.android.apps.bard" />
     </queries>
 
     <uses-feature
@@ -36,8 +33,6 @@
     <application
         android:name=".DriveTubeApp"
         android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -65,12 +60,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".BuddyActivity"
-            android:exported="false"
-            android:label="Learning buddy"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.DriveTube.WithBar" />
 
         <activity
             android:name=".CollectionActivity"
