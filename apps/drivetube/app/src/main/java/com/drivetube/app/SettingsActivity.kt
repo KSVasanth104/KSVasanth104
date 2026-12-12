@@ -340,7 +340,7 @@ class SettingsActivity : AppCompatActivity() {
                 else "✓ Saved (…${Prefs.geminiKey.takeLast(4)}). Tap to change it."
             findPreference<Preference>("talk_open")?.summary =
                 "The phone listens, Gemini answers through the car speakers. In the car, tap Talk with Gemini " +
-                    "on the DriveTube screen, or say \"Hey Google, play Gemini on DriveTube\"." +
+                    "on the DriveTube screen, or say \"Hey Google, play Gemini podcast on DriveTube\"." +
                     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                         " Open it once here first to allow the microphone." else ""
             findPreference<Preference>("update_filters")?.summary =

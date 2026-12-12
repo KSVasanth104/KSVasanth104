@@ -59,7 +59,8 @@ object VoiceCommands {
     private val spoken = Regex(
         "\\b(news|headlines|bulletin|podcast|podcasts|interview|interviews|speech|speeches|debate|talk show|" +
             "comedy|stand ?up|story|stories|kathai|kadhai|audiobook|audio book|sermon|pravachanam|discourse|" +
-            "commentary|cricket|match|live|documentary|lecture|class|explained)\\b"
+            "commentary|cricket|match|live|documentary|lecture|class|explained|seithigal|seithikal|seithi|seydhigal)\\b|" +
+            "செய்திகள்|செய்தி"
     )
     private val liveWord = Regex("\\b(live|now live|live stream)\\b")
 
@@ -141,7 +142,7 @@ object VoiceCommands {
         val wantLive = liveWord.containsMatchIn(q)
         var search = q.replace(Regex("\\b(play|please|put on|start|on drive ?tube|drive ?tube|can you|could you|on youtube|youtube)\\b"), " ")
             .replace(Regex("\\s+"), " ").trim()
-        val isNews = Regex("\\b(news|headlines|bulletin)\\b").containsMatchIn(q)
+        val isNews = Regex("\\b(news|headlines|bulletin|seithigal|seithikal|seithi|seydhigal)\\b|செய்தி").containsMatchIn(q)
         if (isNews && !wantLive && !Regex("\\b(today|latest|now)\\b").containsMatchIn(search)) search += " today"
         if (Regex("\\b(tamil|hindi|telugu|malayalam|kannada|english)\\b").containsMatchIn(search).not()) {
             Prefs.musicLanguage.takeUnless { it == "Any" }?.let { search = "${it.lowercase()} $search" }

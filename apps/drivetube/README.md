@@ -141,10 +141,12 @@ on afterwards.
    *Display over other apps*.
 
 **Using it:**
-- **In the car:** tap **Talk with Gemini** on DriveTube's car screen, or hold the steering-wheel voice
-  button and say **"Play Gemini on DriveTube"** (Google only passes requests that start with "play" to
-  music apps; "let's talk" on its own opens Google's own Gemini instead). Gemini says hello and
-  listens; then ask anything.
+- **In the car:** tap **Talk with Gemini** on DriveTube's car screen (most reliable), or hold the
+  steering-wheel voice button and say **"Play Gemini podcast on DriveTube"** ("Play nanba podcast on
+  DriveTube" works too). Google Assistant refuses plain "play Gemini" because it isn't music, but
+  passes podcasts to DriveTube. Gemini says hello and listens; then ask anything.
+- **News in the car:** Google blocks "play … news" as video while driving. Say **"Play Tamil
+  seithigal on DriveTube"** or **"Play Tamil news podcast on DriveTube"** instead.
 - **On the phone:** the ✦ button on Home, a question asked to DriveTube's microphone, or
   Settings › *Talk now*.
 - Just talk. Gemini answers when you pause. Tap the words on screen to stop Gemini mid-answer.
