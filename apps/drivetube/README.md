@@ -59,8 +59,12 @@ and anything played in the last 3 days waits until the end of the queue.
 - When the measured speed is low, it switches to the data-saver stream automatically, even on Wi-Fi.
 - If a song is stuck loading for 10 seconds, it reconnects by itself; an expired YouTube link is
   replaced with a fresh one and the song continues from the same spot.
-- Signal drops: it retries the song a few times; with no connection it jumps to the next song that's
-  on the phone, and continues the streamed song by itself when the signal returns.
+- **Weak or no signal: it switches to songs on the phone** (overnight downloads and fully cached songs)
+  within about 4 seconds, and keeps lining them up for at least 10 minutes, or for as long as there's no
+  connection. They're picked so it doesn't feel like a repeat: nothing already in the queue, songs you
+  haven't heard lately first (anything from the last 3 days last), categories taking turns, and never
+  the same singer twice within a few songs. The song that got stuck plays after them. Live streams and
+  talks wait for the signal instead.
 - Browser videos drop to 144p while the signal is weak and go back up when it recovers; YouTube tab
   thumbnails are smaller on mobile data.
 

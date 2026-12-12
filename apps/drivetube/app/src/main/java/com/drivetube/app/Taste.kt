@@ -216,6 +216,31 @@ object Recommender {
         return ordered.take(max)
     }
 
+    /**
+     * Songs on the phone (downloaded or fully cached) to play while the signal is weak or gone.
+     * Picked so it doesn't feel like a repeat: nothing already in the queue, songs not heard lately
+     * first (anything from the last 3 days last), categories taking turns, and never the same singer
+     * twice within a few songs.
+     */
+    fun fromPhone(exclude: Set<String>, recentArtists: List<String>, n: Int): List<Track> {
+        val pool = mixAll(max = Int.MAX_VALUE, perCategory = 400) { it.id !in exclude && MusicCache.availableOffline(it.id) }
+            .toMutableList()
+        val lastArtists = ArrayDeque(recentArtists.map { artistKey(it) }.takeLast(3))
+        val out = mutableListOf<Track>()
+        while (out.size < n && pool.isNotEmpty()) {
+            // The first song whose singer wasn't just heard (within the first 30, to keep the fresh order).
+            val i = pool.take(30).indexOfFirst { artistKey(it.artist) !in lastArtists }.takeIf { it >= 0 } ?: 0
+            val t = pool.removeAt(i)
+            out += t
+            lastArtists.addLast(artistKey(t.artist))
+            if (lastArtists.size > 3) lastArtists.removeFirst()
+        }
+        return out
+    }
+
+    private fun artistKey(a: String): String =
+        a.substringBefore(",").substringBefore(" & ").substringBefore(" ft").trim().lowercase()
+
     private fun interleave(max: Int, perCategory: Int, accept: (Track) -> Boolean): List<Track> {
         val sources = mutableListOf<List<Track>>()
         sources += Taste.freshOrder(MusicStore.tracksOf(MusicStore.LIKED))

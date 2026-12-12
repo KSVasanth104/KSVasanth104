@@ -7,6 +7,7 @@ import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.widget.Toast
 import java.util.concurrent.Executors
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -93,17 +94,16 @@ class MusicService : MediaLibraryService() {
                     return
                 }
                 if (!refused && error.errorCode in 2000..2999 && id != null && !MusicCache.availableOffline(id)) {
-                    // Signal trouble. Try again a few times while there is some connection...
-                    if (Net.isOnline(this@MusicService) && !Prefs.offlineMode && retries < 3) {
+                    // Signal trouble. With a good connection, try again a few times...
+                    val bad = Prefs.offlineMode || !Net.isOnline(this@MusicService) || Net.isWeak(this@MusicService)
+                    if (!bad && retries < 3) {
                         retries++
                         main.postDelayed({ player.prepare(); player.play() }, 2_000L * retries)
                         return
                     }
                     // ...otherwise play songs that are on the phone until the signal is back.
-                    val next = nextOnPhone(player)
-                    if (next != null) {
+                    if (playFromPhone(player)) {
                         retries = 0
-                        player.seekTo(next, 0)
                         player.prepare()
                         player.play()
                     } else {
@@ -142,7 +142,7 @@ class MusicService : MediaLibraryService() {
                 main.removeCallbacks(stallCheck)
                 if (playbackState == Player.STATE_BUFFERING && player.playWhenReady) {
                     stallFrom = player.bufferedPosition
-                    main.postDelayed(stallCheck, 10_000)
+                    main.postDelayed(stallCheck, if (signalBad()) 4_000 else 10_000)
                 }
             }
 
@@ -161,6 +161,7 @@ class MusicService : MediaLibraryService() {
                     ?.let { MusicStore.addRecent(TrackItems.toTrack(it).let { t -> MusicStore.track(t.id) ?: t }) }
                 scheduleAutoSave(player)
                 keepGoing(player)
+                stayOnPhone(player)
                 warmNext(player)
                 saveQueue(player)
             }
@@ -198,11 +199,15 @@ class MusicService : MediaLibraryService() {
     private var playerRef: ExoPlayer? = null
     private var stallFrom = 0L
 
-    /** Stuck "loading" for 10 s without progress: reconnect instead of waiting for the old connection. */
+    /**
+     * Stuck "loading". With a weak or no signal, switch to songs on the phone after 4 s; with a good
+     * signal, reconnect after 10 s without progress instead of waiting for the old connection.
+     */
     private val stallCheck = object : Runnable {
         override fun run() {
             val p = playerRef ?: return
             if (p.playbackState != Player.STATE_BUFFERING || !p.playWhenReady) return
+            if (signalBad() && playFromPhone(p)) return
             if (p.bufferedPosition <= stallFrom + 1_000 && Net.isOnline(this@MusicService)) nudge(p)
             stallFrom = p.bufferedPosition
             main.postDelayed(this, 10_000)
@@ -287,16 +292,70 @@ class MusicService : MediaLibraryService() {
         }
     }
 
-    /** The next song in the queue that is downloaded or fully cached. */
-    private fun nextOnPhone(player: Player): Int? {
+    /** Puts up to 3 songs from the phone right after [idx]; returns how many. */
+    private fun addPhoneSongs(player: Player, idx: Int): Int {
         val n = player.mediaItemCount
-        if (n == 0) return null
-        val from = player.currentMediaItemIndex
-        for (step in 1 until n) {
-            val i = (from + step) % n
-            if (MusicCache.availableOffline(player.getMediaItemAt(i).mediaId)) return i
+        val inQueue = (0 until n).map { player.getMediaItemAt(it).mediaId }.toSet()
+        val recentArtists = (maxOf(0, idx - 3)..idx).map { player.getMediaItemAt(it).mediaMetadata.artist?.toString().orEmpty() }
+        val songs = Recommender.fromPhone(inQueue, recentArtists, 3)
+        if (songs.isNotEmpty()) player.addMediaItems(idx + 1, songs.map { TrackItems.build(it) })
+        return songs.size
+    }
+
+    /**
+     * After switching to phone songs, stay with them for 10 minutes (the speed estimate doesn't update
+     * while nothing streams), or for as long as there's no connection at all. Then try streaming again.
+     */
+    private var phoneUntil = 0L
+
+    /** Still a weak signal while a phone song plays: line up more phone songs, so there's no gap. */
+    private fun stayOnPhone(player: Player) {
+        val noConnection = Prefs.offlineMode || !Net.isOnline(this)
+        if (player.shuffleModeEnabled || (!noConnection && SystemClock.elapsedRealtime() > phoneUntil)) return
+        val idx = player.currentMediaItemIndex
+        val next = idx + 1
+        if (idx == C.INDEX_UNSET || next >= player.mediaItemCount) return
+        if (!MusicCache.availableOffline(player.getMediaItemAt(idx).mediaId)) return
+        if (MusicCache.availableOffline(player.getMediaItemAt(next).mediaId)) return
+        addPhoneSongs(player, idx)
+    }
+
+    private fun signalBad(): Boolean = Prefs.offlineMode || !Net.isOnline(this) || Net.isWeak(this)
+
+    private var phoneNoticeAt = 0L
+
+    /**
+     * Weak or no signal and the current song isn't on the phone: play downloaded songs instead, chosen
+     * so nothing feels like a repeat (see [Recommender.fromPhone]). The song that got stuck moves
+     * after them and plays when it's reached again (by then usually with signal). Returns false when
+     * nothing suitable is on the phone.
+     */
+    private fun playFromPhone(player: Player): Boolean {
+        val idx = player.currentMediaItemIndex
+        val n = player.mediaItemCount
+        if (idx == C.INDEX_UNSET || n == 0) return false
+        val stuck = player.getMediaItemAt(idx).mediaId
+        // Only songs: a live news stream or a talk keeps waiting for the signal.
+        if (stuck.length != 11 || YouTubeMusic.isLive(stuck) || MusicCache.availableOffline(stuck)) return false
+        // The next song in the queue is already on the phone: just play it first.
+        val next = idx + 1
+        if (!player.shuffleModeEnabled && next < n && MusicCache.availableOffline(player.getMediaItemAt(next).mediaId)) {
+            player.moveMediaItem(idx, next)
+            player.seekTo(idx, 0)
+            phoneUntil = SystemClock.elapsedRealtime() + 10 * 60_000L
+            return true
         }
-        return null
+        val added = addPhoneSongs(player, idx)
+        if (added == 0) return false
+        if (!player.shuffleModeEnabled) player.moveMediaItem(idx, idx + added)
+        player.seekTo(if (player.shuffleModeEnabled) idx + 1 else idx, 0)
+        val now = SystemClock.elapsedRealtime()
+        phoneUntil = now + 10 * 60_000L
+        if (now - phoneNoticeAt > 10 * 60_000L) {
+            phoneNoticeAt = now
+            Toast.makeText(this, "Weak signal: playing songs from your phone", Toast.LENGTH_SHORT).show()
+        }
+        return true
     }
 
     /** On Wi-Fi or a good connection, fetch the next few songs completely, for dead zones later. */
