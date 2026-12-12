@@ -70,6 +70,8 @@ class GeminiLive(private val ctx: Context, private val events: Events) {
     @Volatile private var ready = false
     @Volatile private var ended = false
     @Volatile private var endAfterReply = false
+    /** Tapped to stop Gemini: the rest of that answer is still arriving and is skipped. */
+    @Volatile private var dropReply = false
     @Volatile private var resumeHandle: String? = null
     @Volatile private var lastSpeech = System.currentTimeMillis()
     private var models: List<String> = emptyList()
@@ -105,6 +107,8 @@ class GeminiLive(private val ctx: Context, private val events: Events) {
 
     /** Stops Gemini talking so you can speak. */
     fun interrupt() {
+        if (!speaker.busy()) return
+        dropReply = true
         speaker.flush()
         lastSpeech = System.currentTimeMillis()
         status("Listening…")
@@ -253,16 +257,20 @@ class GeminiLive(private val ctx: Context, private val events: Events) {
             heard.append(t)
             lastSpeech = System.currentTimeMillis()
         }
-        content.optJSONObject("modelTurn")?.optJSONArray("parts")?.let { parts ->
-            flushHeard()
-            for (i in 0 until parts.length()) {
-                val data = parts.getJSONObject(i).optJSONObject("inlineData")?.optString("data") ?: continue
-                if (data.isNotEmpty()) speaker.play(Base64.decode(data, Base64.DEFAULT))
+        val skipping = dropReply
+        if (content.optBoolean("interrupted") || content.optBoolean("turnComplete")) dropReply = false
+        if (!skipping) {
+            content.optJSONObject("modelTurn")?.optJSONArray("parts")?.let { parts ->
+                flushHeard()
+                for (i in 0 until parts.length()) {
+                    val data = parts.getJSONObject(i).optJSONObject("inlineData")?.optString("data") ?: continue
+                    if (data.isNotEmpty()) speaker.play(Base64.decode(data, Base64.DEFAULT))
+                }
+                status("Gemini is talking… tap to interrupt")
             }
-            status("Gemini is talking… tap to interrupt")
-        }
-        content.optJSONObject("outputTranscription")?.optString("text")?.takeIf { it.isNotBlank() }?.let { t ->
-            main.post { events.onGemini(t) }
+            content.optJSONObject("outputTranscription")?.optString("text")?.takeIf { it.isNotBlank() }?.let { t ->
+                main.post { events.onGemini(t) }
+            }
         }
         if (content.optBoolean("interrupted")) speaker.flush()
         if (content.optBoolean("turnComplete")) {
