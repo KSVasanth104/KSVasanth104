@@ -148,8 +148,9 @@ on afterwards.
 - **The app is called "Drive Tube" (two words)**, because that's how Google hears it. Say
   "…on Drive Tube" naturally; the old one-word "DriveTube" didn't match, so Google sometimes sent the
   request elsewhere ("this content is not available…").
-- **Song or video?** Say **"song"** (or songs, music, paatu) to get a song: "play Vaathi Coming song on
-  Drive Tube", "Anirudh songs", "gym music". Without it, Drive Tube plays the best **YouTube video** on
+- **Song or video?** Ask for a song with **"paatu"**, **"songs"**, **"music"** or **"by" the singer**:
+  "play Vaathi Coming paatu on Drive Tube", "play Vaathi Coming by Anirudh on Drive Tube", "Anirudh
+  songs", "gym music". (Google drops a single trailing "song" before Drive Tube hears it.) Without it, Drive Tube plays the best **YouTube video** on
   it as audio: "play Airbus vs Boeing on Drive Tube", "play podcast on women's struggle on Drive Tube".
   "Play music", "liked songs" and "downloads" still play your own lists.
 - **News in the car:** Google blocks "play … news" as video while driving. Say **"Play Tamil

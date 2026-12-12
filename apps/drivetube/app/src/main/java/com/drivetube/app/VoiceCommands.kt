@@ -62,9 +62,13 @@ object VoiceCommands {
             "commentary|cricket|match|live|documentary|lecture|class|explained|seithigal|seithikal|seithi|seydhigal)\\b|" +
             "செய்திகள்|செய்தி"
     )
-    /** Asking for music by name: "… song", "… songs", "… music", "paatu". */
+    /**
+     * Asking for music: "… songs", "… music", "… paatu", "… lyrics", "<song> by <singer>". Google drops
+     * a trailing "song" ("Airbus vs Boeing song" arrives as "Airbus versus Boeing"), so the others matter.
+     */
     private val musicWord = Regex(
-        "\\b(song|songs|music|track|tracks|album|albums|playlist|bgm|hits|paatu|paattu|paadal|paadalgal)\\b|பாட்டு|பாடல்"
+        "\\b(song|songs|music|track|tracks|album|albums|playlist|bgm|hits|lyrics|lyric|paatu|paattu|paadal|paadalgal)\\b|" +
+            "பாட்டு|பாடல்|\\w \\bby\\b \\w"
     )
     /** DriveTube's own lists work without saying "songs": "play my liked", "play downloads". */
     private val ownLists = setOf(MusicStore.LIKED, MusicStore.DOWNLOADS, "foryou")
