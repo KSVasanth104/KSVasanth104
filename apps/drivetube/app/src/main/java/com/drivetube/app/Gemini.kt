@@ -12,8 +12,8 @@ object Gemini {
             "pathi sollu|patthi sollu|பத்தி சொல்லு|பற்றி சொல்லு|explain pannu|sollikudu|விளக்கு)"
     )
     private val talk = Regex(
-        "^(let's talk|lets talk|let us talk|talk|talk to me|talk with me|chat|let's chat|lets chat|gemini|" +
-            "talk to gemini|talk with gemini|ask gemini|open gemini|start gemini|start talk|start talking|" +
+        "^((play|start|open) )?(let's talk|lets talk|let us talk|talk|talk to me|talk with me|chat|let's chat|lets chat|gemini|" +
+            "talk to gemini|talk with gemini|ask gemini|gemini live|gemini chat|talking|" +
             "pesalaam|pesalam|பேசலாம்|vaa pesalaam|vaa pesalam|வா பேசலாம்|நண்பா|nanba|machan pesalaam)$"
     )
     private val commands = Regex("\\b(play|shuffle|next|pause|resume|stop|previous|skip|open|start)\\b")

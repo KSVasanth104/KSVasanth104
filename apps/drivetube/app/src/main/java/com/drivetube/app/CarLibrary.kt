@@ -114,10 +114,11 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     companion object {
         const val ROOT = "root"
         const val EVERYTHING = "a:everything"
+        const val TALK = "a:talk"
         const val COLLECTION = "c:"
     }
 
-    private fun folder(id: String, title: String, subtitle: String? = null, playable: Boolean = false) =
+    private fun folder(id: String, title: String, subtitle: String? = null, playable: Boolean = false, icon: Int = R.drawable.ic_music_note) =
         MediaItem.Builder()
             .setMediaId(id)
             .setMediaMetadata(
@@ -127,13 +128,14 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
                     .setIsBrowsable(!playable)
                     .setIsPlayable(playable)
                     .setMediaType(if (playable) MediaMetadata.MEDIA_TYPE_PLAYLIST else MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
-                    .setArtworkUri(Uri.parse("android.resource://${ctx.packageName}/${R.drawable.ic_music_note}"))
+                    .setArtworkUri(Uri.parse("android.resource://${ctx.packageName}/$icon"))
                     .build()
             )
             .build()
 
     private fun rootChildren(): List<MediaItem> {
         val out = mutableListOf(folder(EVERYTHING, "Shuffle everything", "All genres, taking turns", playable = true))
+        out += talkItem()
         MusicStore.collections().filter { it.smart }.forEach { c ->
             out += folder(COLLECTION + c.id, c.name, "${c.trackIds.size} songs")
         }
@@ -142,6 +144,9 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         out += folder(COLLECTION + MusicStore.RECENT, "Recently played")
         return out
     }
+
+    /** Tap on the car screen to talk with Gemini (the phone listens). */
+    private fun talkItem() = folder(TALK, "Talk with Gemini", "The phone listens, Gemini answers here", playable = true, icon = R.drawable.ic_sparkle)
 
     private fun page(list: List<MediaItem>, page: Int, pageSize: Int): List<MediaItem> =
         if (pageSize <= 0 || pageSize == Int.MAX_VALUE) list else list.drop(page * pageSize).take(pageSize)
@@ -181,6 +186,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         val item = when {
             mediaId == ROOT -> folder(ROOT, "DriveTube")
             mediaId == EVERYTHING -> rootChildren().first()
+            mediaId == TALK -> talkItem()
             mediaId.startsWith(COLLECTION) -> folder(mediaId, MusicStore.name(mediaId.removePrefix(COLLECTION)))
             else -> MusicStore.track(mediaId)?.let { TrackItems.build(it) }
         }
@@ -250,6 +256,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
                 }
             }
         }
+        if (single?.mediaId == TALK) return talk(mediaSession, "talk")
         if (single?.mediaId == EVERYTHING) {
             return voiceRequest(mediaSession) {
                 val tracks = Recommender.shuffleAll(ctx)

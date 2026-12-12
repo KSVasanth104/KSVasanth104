@@ -324,8 +324,8 @@ class SettingsActivity : AppCompatActivity() {
                 if (Prefs.geminiKey.isEmpty()) "Not set. Tap to add a free key from Google AI Studio (takes a minute)."
                 else "✓ Saved (…${Prefs.geminiKey.takeLast(4)}). Tap to change it."
             findPreference<Preference>("talk_open")?.summary =
-                "The phone listens, Gemini answers through the car speakers. In the car, say \"Hey Google, " +
-                    "let's talk on DriveTube\", or ask a question \"on DriveTube\"." +
+                "The phone listens, Gemini answers through the car speakers. In the car, tap Talk with Gemini " +
+                    "on the DriveTube screen, or say \"Hey Google, play Gemini on DriveTube\"." +
                     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                         " Open it once here first to allow the microphone." else ""
             findPreference<Preference>("update_filters")?.summary =
