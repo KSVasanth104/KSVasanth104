@@ -2,9 +2,12 @@ package com.drivetube.app
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -25,6 +28,55 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
 
     private val worker = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
     private var lastParent: String? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    /** A voice request still being looked up (searching YouTube takes a few seconds). */
+    @Volatile private var pending: ListenableFuture<MediaItemsWithStartPosition>? = null
+
+    /**
+     * Google often sends a voice request as "prepare this search" followed by a separate "play",
+     * which arrives before the search is done. Remember the request, and start playing once it's ready.
+     */
+    private fun voiceRequest(session: MediaSession, work: () -> MediaItemsWithStartPosition): ListenableFuture<MediaItemsWithStartPosition> {
+        val future = worker.submit(Callable { work() })
+        pending = future
+        val player = session.player
+        future.addListener({
+            main.postDelayed({
+                if (pending === future) pending = null
+                if (future.isDone && runCatching { future.get() }.isSuccess && !player.isPlaying && player.mediaItemCount > 0) {
+                    player.play()
+                }
+            }, 700)
+        }, MoreExecutors.directExecutor())
+        return future
+    }
+
+    /** Said out loud in the car instead of failing silently ("This content is not available"). */
+    private fun spoken(text: String): MediaItemsWithStartPosition {
+        val files = BuddyVoice.toFiles(ctx, text)
+        if (files.isEmpty()) throw IllegalStateException(text)
+        return MediaItemsWithStartPosition(files.mapIndexed { i, f -> BuddyVoice.item(f, "DriveTube", i, files.size) }, 0, C.TIME_UNSET)
+    }
+
+    /** "Play" with nothing queued (a voice "play", the car's play button): what was playing last time. */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): ListenableFuture<MediaItemsWithStartPosition> {
+        pending?.takeIf { !it.isDone }?.let { return it }
+        return worker.submit(Callable {
+            val saved = Prefs.loadQueue()
+            if (saved != null) {
+                MediaItemsWithStartPosition(saved.first.map { TrackItems.build(it) }, saved.second, saved.third)
+            } else {
+                val tracks = Recommender.shuffleAll(ctx)
+                if (tracks.isEmpty()) throw IllegalStateException("Nothing to play yet")
+                MediaItemsWithStartPosition(tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
+            }
+        })
+    }
 
     companion object {
         const val ROOT = "root"
@@ -203,24 +255,32 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
                 }
             }
             // Otherwise: the answer plays like a track.
-            return worker.submit(Callable {
+            return voiceRequest(mediaSession) {
                 MediaItemsWithStartPosition(BuddyVoice.answerItems(ctx, buddyQuestion), 0, C.TIME_UNSET)
-            })
+            }
         }
         // "Hey Google, play … on DriveTube"
         if (single != null && query != null) {
-            return worker.submit(Callable {
-                val r = VoiceCommands.resolve(ctx, query) ?: throw IllegalStateException("Nothing found for $query")
-                MusicStore.putTracks(r.tracks)
-                MediaItemsWithStartPosition(r.tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
-            })
+            return voiceRequest(mediaSession) {
+                val r = runCatching { VoiceCommands.resolve(ctx, query) }
+                    .onFailure { android.util.Log.w("CarLibrary", "voice request failed: $query", it) }
+                    .getOrNull()
+                if (r != null && r.tracks.isNotEmpty()) {
+                    MusicStore.putTracks(r.tracks)
+                    MediaItemsWithStartPosition(r.tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
+                } else if (MusicPlayer.offlineNow(ctx)) {
+                    spoken("There's no signal, and nothing on your phone matches $query.")
+                } else {
+                    spoken("Sorry, I couldn't find $query right now. Please try saying it another way.")
+                }
+            }
         }
         if (single?.mediaId == EVERYTHING) {
-            return worker.submit(Callable {
+            return voiceRequest(mediaSession) {
                 val tracks = Recommender.shuffleAll(ctx)
-                if (tracks.isEmpty()) throw IllegalStateException("Nothing to play yet")
-                MediaItemsWithStartPosition(tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
-            })
+                if (tracks.isEmpty()) spoken("Nothing to play yet. Open DriveTube on the phone once with signal.")
+                else MediaItemsWithStartPosition(tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
+            }
         }
         // A song picked in a list on the car screen: play the whole list from that song.
         val parent = lastParent

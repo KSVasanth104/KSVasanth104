@@ -120,6 +120,8 @@ then **Test it now**.
   settings* › tick *Unknown sources*, then reconnect the phone to the car. DriveTube then shows up, also
   in *Customise launcher*. DriveTube › Settings › *Show DriveTube in Android Auto* has the same steps and
   a button that opens Android Auto's settings.
+- If a request finds nothing, DriveTube says so out loud in the car instead of Android Auto's "This content
+  is not available". Pressing play with nothing queued continues what played last.
 - In the app, the **microphone** on Home understands the same requests, plus "next", "pause",
   "resume" and "previous".
 
