@@ -68,4 +68,24 @@
         <item>small</item>
         <item>tiny</item>
     </string-array>
+    <string-array name="talk_language_names">
+        <item>Tamil and English mixed, like friends talk</item>
+        <item>English</item>
+        <item>Tamil</item>
+    </string-array>
+    <string-array name="talk_language_values">
+        <item>Mix</item>
+        <item>English</item>
+        <item>Tamil</item>
+    </string-array>
+    <string-array name="gemini_voices">
+        <item>Puck</item>
+        <item>Charon</item>
+        <item>Fenrir</item>
+        <item>Orus</item>
+        <item>Kore</item>
+        <item>Aoede</item>
+        <item>Leda</item>
+        <item>Zephyr</item>
+    </string-array>
 </resources>

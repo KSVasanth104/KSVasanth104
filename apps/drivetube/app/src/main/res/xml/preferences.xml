@@ -72,13 +72,42 @@
 
     <PreferenceCategory
         app:iconSpaceReserved="false"
-        app:title="Questions on the drive">
+        app:title="Talk with Gemini">
 
         <Preference
             app:iconSpaceReserved="false"
-            app:key="gemini_open"
-            app:summary="General-knowledge questions go to Google Gemini, which answers out loud. In the car, hold the voice button and say &quot;Hey Google, let's talk&quot; for a back-and-forth conversation. Tap to ask Gemini now."
-            app:title="Ask Gemini" />
+            app:key="talk_open"
+            app:title="Talk now" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="gemini_key"
+            app:title="Gemini API key" />
+
+        <ListPreference
+            app:defaultValue="Mix"
+            app:entries="@array/talk_language_names"
+            app:entryValues="@array/talk_language_values"
+            app:iconSpaceReserved="false"
+            app:key="talk_language"
+            app:title="How Gemini talks"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            app:defaultValue="Puck"
+            app:entries="@array/gemini_voices"
+            app:entryValues="@array/gemini_voices"
+            app:iconSpaceReserved="false"
+            app:key="gemini_voice"
+            app:title="Gemini's voice"
+            app:useSimpleSummaryProvider="true" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="gemini_search"
+            app:summary="For news, prices and anything recent, Gemini checks Google first"
+            app:title="Up-to-date answers" />
     </PreferenceCategory>
 
     <PreferenceCategory

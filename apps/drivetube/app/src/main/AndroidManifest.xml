@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Talk with Gemini: the phone's microphone listens, also with the screen off -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Lets the app open itself when the car connects (Android blocks background launches otherwise). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -22,8 +25,6 @@
         </intent>
         <!-- Android Auto, to open its settings from Settings › Show DriveTube in Android Auto -->
         <package android:name="com.google.android.projection.gearhead" />
-        <!-- Gemini, for questions (the Gemini button) -->
-        <package android:name="com.google.android.apps.bard" />
     </queries>
 
     <uses-feature
@@ -33,6 +34,8 @@
     <application
         android:name=".DriveTubeApp"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -102,6 +105,15 @@
         </activity>
 
         <activity
+            android:name=".TalkActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.drivetube.app.talk"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
+        <activity
             android:name=".LibraryActivity"
             android:exported="false"
             android:label="@string/library"
@@ -123,6 +135,11 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".TalkService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaPlayback" />
 
         <service
             android:name=".PlaybackService"

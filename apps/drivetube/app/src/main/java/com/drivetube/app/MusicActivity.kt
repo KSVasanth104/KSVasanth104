@@ -168,7 +168,7 @@ class MusicActivity : AppCompatActivity() {
         }
         findViewById<ImageButton>(R.id.btn_music_menu).setOnClickListener { showMenu(it) }
         findViewById<ImageButton>(R.id.btn_voice).setOnClickListener { listen() }
-        findViewById<ImageButton>(R.id.btn_gemini).setOnClickListener { Gemini.open(this) }
+        findViewById<ImageButton>(R.id.btn_gemini).setOnClickListener { TalkActivity.open(this) }
 
         MusicPlayer.connect(this)
         MusicStore.addListener(storeListener)

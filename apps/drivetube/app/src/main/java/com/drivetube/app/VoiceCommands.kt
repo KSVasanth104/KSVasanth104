@@ -189,10 +189,9 @@ object VoiceCommands {
             Regex("^(previous|back|previous song|go back)$").matches(q) -> { c?.seekToPrevious(); return }
             Regex("^(resume|continue|play again)$").matches(q) -> { c?.play(); return }
         }
-        // "What is inflation", "who invented the turbo": Gemini answers those, out loud.
+        // "What is inflation", "let's talk": a spoken conversation with Gemini.
         if (Gemini.isQuestion(raw)) {
-            Toast.makeText(activity, "Ask Gemini: it's listening", Toast.LENGTH_SHORT).show()
-            Gemini.open(activity)
+            TalkActivity.open(activity, if (Gemini.isTalkStart(raw)) null else raw)
             return
         }
         Toast.makeText(activity, "Finding \"$raw\"…", Toast.LENGTH_SHORT).show()

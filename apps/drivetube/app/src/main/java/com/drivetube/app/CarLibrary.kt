@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -50,6 +51,39 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
             }, 700)
         }, MoreExecutors.directExecutor())
         return future
+    }
+
+    /**
+     * Opens Talk mode on the phone and keeps the songs where they were (they carry on after the chat).
+     * When the phone isn't set up for it yet, says what to do instead.
+     */
+    private fun talk(session: MediaSession, query: String): ListenableFuture<MediaItemsWithStartPosition> {
+        val problem = when {
+            Prefs.geminiKey.isEmpty() -> "To talk with Gemini, first add your Gemini key on the phone: DriveTube, Settings, Talk with Gemini."
+            !TalkActivity.readyHandsFree(ctx) -> "To talk with Gemini, open Talk on the phone once and allow the microphone."
+            !Settings.canDrawOverlays(ctx) -> "To start Gemini from the car, allow DriveTube to appear on top, in DriveTube Settings, Car autoplay."
+            !Net.isOnline(ctx) -> "There's no signal for Gemini right now."
+            else -> null
+        }
+        if (problem != null) return voiceRequest(session) { spoken(problem) }
+        val player = session.player
+        val items = (0 until player.mediaItemCount).map { player.getMediaItemAt(it) }
+            .filterNot { it.mediaId.startsWith(Speech.PREFIX) }
+        val current = player.currentMediaItem
+        val idx = items.indexOfFirst { it.mediaId == current?.mediaId }
+        val at = idx.coerceAtLeast(0)
+        val pos = if (idx >= 0) player.currentPosition else C.TIME_UNSET
+        val question = if (Gemini.isTalkStart(query)) null else query
+        runCatching { TalkActivity.open(ctx, question, fromCar = true) }
+        if (items.isNotEmpty()) {
+            return Futures.immediateFuture(MediaItemsWithStartPosition(items, at, pos))
+        }
+        // Nothing queued: something to carry on with after the chat.
+        return worker.submit(Callable {
+            val tracks = Recommender.shuffleAll(ctx)
+            if (tracks.isEmpty()) throw IllegalStateException("nothing to play")
+            MediaItemsWithStartPosition(tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
+        })
     }
 
     /** Said out loud in the car instead of failing silently ("This content is not available"). */
@@ -198,10 +232,8 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     ): ListenableFuture<MediaItemsWithStartPosition> {
         val single = mediaItems.singleOrNull()
         val query = single?.requestMetadata?.searchQuery
-        // A question ("what is inflation on DriveTube"): Gemini in Android Auto answers those.
-        if (single != null && query != null && Gemini.isQuestion(query)) {
-            return voiceRequest(mediaSession) { spoken(Gemini.CAR_HINT) }
-        }
+        // "Let's talk on DriveTube", or a question: Talk with Gemini, listening on the phone.
+        if (single != null && query != null && Gemini.isQuestion(query)) return talk(mediaSession, query)
         // "Hey Google, play … on DriveTube"
         if (single != null && query != null) {
             return voiceRequest(mediaSession) {

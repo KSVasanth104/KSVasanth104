@@ -40,6 +40,12 @@ class DriveTubeApp : Application() {
             }
         )
         nm.createNotificationChannel(
+            NotificationChannel(TalkService.CHANNEL_ID, "Talk with Gemini", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Shown while Gemini is listening"
+                setShowBadge(false)
+            }
+        )
+        nm.createNotificationChannel(
             NotificationChannel(AppUpdate.CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "When a newer DriveTube is ready to install"
             }

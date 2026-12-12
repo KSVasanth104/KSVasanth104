@@ -161,8 +161,12 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
-            findPreference<Preference>("gemini_open")?.setOnPreferenceClickListener {
-                Gemini.open(requireContext())
+            findPreference<Preference>("talk_open")?.setOnPreferenceClickListener {
+                TalkActivity.open(requireContext())
+                true
+            }
+            findPreference<Preference>("gemini_key")?.setOnPreferenceClickListener {
+                TalkActivity.askKey(requireActivity()) { refreshStatus() }
                 true
             }
 
@@ -316,6 +320,14 @@ class SettingsActivity : AppCompatActivity() {
                 "Version ${AppUpdate.installedName(ctx)}. Checks automatically twice a day; tap to check now."
             findPreference<Preference>("drive_upload_all")?.summary =
                 "${MusicStore.driveCount()} songs in Google Drive · ${MusicStore.downloadCount()} on this phone"
+            findPreference<Preference>("gemini_key")?.summary =
+                if (Prefs.geminiKey.isEmpty()) "Not set. Tap to add a free key from Google AI Studio (takes a minute)."
+                else "✓ Saved (…${Prefs.geminiKey.takeLast(4)}). Tap to change it."
+            findPreference<Preference>("talk_open")?.summary =
+                "The phone listens, Gemini answers through the car speakers. In the car, say \"Hey Google, " +
+                    "let's talk on DriveTube\", or ask a question \"on DriveTube\"." +
+                    if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+                        " Open it once here first to allow the microphone." else ""
             findPreference<Preference>("update_filters")?.summary =
                 "Blocking ${"%,d".format(AdBlocker.count)} ad and tracker hosts. Tap to download ~80,000 more."
         }

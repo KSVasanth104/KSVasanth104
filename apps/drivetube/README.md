@@ -125,15 +125,35 @@ then **Test it now**.
 - In the app, the **microphone** on Home understands the same requests, plus "next", "pause",
   "resume" and "previous".
 
-## Questions on the drive: Gemini
-General-knowledge questions (maths, physics, cars, countries, money…) go to Google Gemini, which
-answers out loud and is included free with Android.
-- **In the car:** Gemini is built into Android Auto. Hold the steering-wheel voice button and ask, or
-  say **"Hey Google, let's talk"** for a back-and-forth conversation (Gemini Live; it's reaching
-  Android Auto in stages, so it may not be on every phone yet). If you ask a question "on DriveTube"
-  by mistake, DriveTube tells you this out loud.
-- **On the phone:** the ✦ button on Home opens Gemini listening, and so does a question asked to
-  DriveTube's microphone. Settings › *Ask Gemini* does the same.
+## Talk with Gemini
+A spoken conversation with Gemini for the drive (maths, physics, cars, countries, money, news…).
+**The phone's own microphone listens** (it hears you better than the car's), and **Gemini answers
+through the car speakers** over Bluetooth or Android Auto. Music pauses while you talk and carries
+on afterwards.
+
+**Set up once (about a minute):**
+1. Settings › *Talk with Gemini* › **Gemini API key** › *Get a free key*. Sign in with your Google
+   account at Google AI Studio, tap **Create API key**, copy it, come back and paste it, then *Save*.
+   (A Gemini app subscription can't be used by other apps; the API key is separate and free within
+   a daily limit.)
+2. Tap **Talk now** once and allow the microphone.
+3. For starting it from the car with the phone locked: Settings › Car autoplay › allow
+   *Display over other apps*.
+
+**Using it:**
+- **In the car:** hold the steering-wheel voice button and say **"Let's talk on DriveTube"**, or ask a
+  question "on DriveTube" ("What is GDP on DriveTube"). Gemini says hello and listens.
+- **On the phone:** the ✦ button on Home, a question asked to DriveTube's microphone, or
+  Settings › *Talk now*.
+- Just talk. Gemini answers when you pause. Tap the words on screen to stop Gemini mid-answer.
+- Say **"bye"**, **"podhum"** or **"that's all"** to end, or it ends by itself after 90 seconds of quiet.
+- Settings choose how Gemini talks (Tamil and English mixed, English, or Tamil), its voice, and
+  whether it checks Google for news and prices.
+
+**Good to know:** it uses mobile data while you talk, roughly 2–4 MB per minute of conversation
+(the microphone is only sent while you're speaking). On the free tier Google limits how much you can talk each day and may use the
+conversations to improve its products; don't share anything private. The key stays on the phone
+and is left out of backups.
 
 ## Ad-free browser
 ⋮ › *Ad-free web browser*. Blocks ad/tracker servers on every site, removes and skips YouTube ads,

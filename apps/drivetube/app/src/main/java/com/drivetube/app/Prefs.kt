@@ -52,9 +52,12 @@ object Prefs {
     private const val MAX_RECENT = 30
 
     private lateinit var sp: SharedPreferences
+    /** The Gemini API key, kept apart from the other settings and out of backups. */
+    private lateinit var secret: SharedPreferences
 
     fun init(ctx: Context) {
         sp = PreferenceManager.getDefaultSharedPreferences(ctx.applicationContext)
+        secret = ctx.applicationContext.getSharedPreferences("gemini_secret", Context.MODE_PRIVATE)
         // The learning buddy was removed: delete its saved API key and settings from the phone.
         if (!sp.getBoolean("buddy_removed", false)) {
             runCatching { ctx.applicationContext.deleteSharedPreferences("buddy_secret") }
@@ -100,6 +103,21 @@ object Prefs {
     /** Space for overnight music in MB, or null for "as much as fits". */
     val nightLimitMb: Int? get() = sp.getString("night_limit", "max")?.toIntOrNull()
     val autoCleanup: Boolean get() = sp.getBoolean("auto_cleanup", true)
+
+    // ---- Talk with Gemini ----
+    var geminiKey: String
+        get() = secret.getString("key", "")?.trim().orEmpty()
+        set(v) = secret.edit().putString("key", v.trim()).apply()
+
+    /** The Live model that last worked with this key. */
+    var geminiModel: String
+        get() = sp.getString("gemini_model", "") ?: ""
+        set(v) = sp.edit().putString("gemini_model", v).apply()
+
+    val geminiVoice: String get() = sp.getString("gemini_voice", "Puck") ?: "Puck"
+    val geminiSearch: Boolean get() = sp.getBoolean("gemini_search", true)
+    /** Mix (Tamil and English) | English | Tamil */
+    val talkLanguage: String get() = sp.getString("talk_language", "Mix") ?: "Mix"
 
     var nightSummary: String?
         get() = sp.getString("night_summary", null)

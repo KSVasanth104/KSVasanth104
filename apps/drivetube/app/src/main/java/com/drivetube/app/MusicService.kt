@@ -121,6 +121,12 @@ class MusicService : MediaLibraryService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Talking with Gemini: the "play" Google sends after a car voice request waits until the chat ends.
+                if (isPlaying && Talk.holdsMusic()) {
+                    Talk.musicWasPlaying = true
+                    player.pause()
+                    return
+                }
                 if (isPlaying) {
                     retries = 0
                     waitingForSignal = false
@@ -191,6 +197,19 @@ class MusicService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         // Browsable and voice-searchable from Android Auto ("Hey Google, play … on DriveTube").
+        Talk.musicHook = { talking ->
+            main.post {
+                if (talking) {
+                    if (player.playWhenReady) {
+                        Talk.musicWasPlaying = true
+                        player.pause()
+                    }
+                } else if (Talk.musicWasPlaying) {
+                    Talk.musicWasPlaying = false
+                    if (player.mediaItemCount > 0) { player.prepare(); player.play() }
+                }
+            }
+        }
         session = MediaLibrarySession.Builder(this, player, CarLibrary(this))
             .setSessionActivity(open)
             .build()
@@ -407,6 +426,7 @@ class MusicService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        Talk.musicHook = null
         autoSave.removeCallbacksAndMessages(null)
         main.removeCallbacksAndMessages(null)
         netCallback?.let { cb -> runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
