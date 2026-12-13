@@ -140,7 +140,7 @@
         <service
             android:name=".YouTubeHandoff"
             android:exported="true"
-            android:label="Drive Tube: continue YouTube with the screen off"
+            android:label="Drive Tube: resume music when YouTube stops"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

@@ -291,9 +291,9 @@ class SettingsActivity : AppCompatActivity() {
                 return
             }
             AlertDialog.Builder(ctx)
-                .setTitle("See what YouTube plays")
+                .setTitle("See when YouTube plays")
                 .setMessage("Android only lets an app see what another app is playing through \"Notification access\". " +
-                    "Drive Tube uses it only to see the YouTube video's name and position; it doesn't read or keep notifications.\n\n" +
+                    "Drive Tube uses it only to see whether YouTube is playing; it doesn't read or keep notifications.\n\n" +
                     "1. Tap Open, then turn on Drive Tube.\n\n" +
                     "If the switch is greyed out (\"Restricted setting\"): go to Settings › Apps › Drive Tube, tap ⋮ at the top " +
                     "right, choose \"Allow restricted settings\", then come back and try again.\n\n" +

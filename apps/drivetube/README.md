@@ -127,14 +127,14 @@ then **Test it now**.
 
 ## YouTube app with the screen off
 Without YouTube Premium, the YouTube app stops when you turn the screen off. Drive Tube notices and
-carries on **the same video, as audio, from the same point**, followed by related videos.
-- Set up once: Settings › *YouTube app with the screen off* › **Allow Drive Tube to see what YouTube
+**resumes your music** where it left off (or shuffles everything if nothing was playing before).
+- Set up once: Settings › *YouTube app with the screen off* › **Allow Drive Tube to see when YouTube
   plays** › Open › turn on Drive Tube. If the switch is greyed out ("Restricted setting"), go to
   Android Settings › Apps › Drive Tube › ⋮ › *Allow restricted settings* first.
 - Also set Battery to **Unrestricted** (Settings › Car autoplay), so Drive Tube may start playing with
   the screen off.
-- Android calls this "notification access", but Drive Tube only uses it to see the YouTube video's
-  name and position. Turn it off with the *Keep YouTube playing with the screen off* switch.
+- Android calls this "notification access", but Drive Tube only uses it to see whether YouTube is
+  playing. Turn it off with the *Resume music when YouTube stops* switch.
 
 ## Talk with Gemini
 A spoken conversation with Gemini for the drive (maths, physics, cars, countries, money, news…).

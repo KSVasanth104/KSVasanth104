@@ -84,13 +84,13 @@
             app:defaultValue="true"
             app:iconSpaceReserved="false"
             app:key="yt_handoff"
-            app:summary="When the YouTube app stops because you turned the screen off, Drive Tube carries on the same video as audio, from the same point"
-            app:title="Keep YouTube playing with the screen off" />
+            app:summary="When the YouTube app stops because you turned the screen off, your Drive Tube music carries on"
+            app:title="Resume music when YouTube stops" />
 
         <Preference
             app:iconSpaceReserved="false"
             app:key="yt_handoff_access"
-            app:title="Allow Drive Tube to see what YouTube plays" />
+            app:title="Allow Drive Tube to see when YouTube plays" />
     </PreferenceCategory>
 
     <PreferenceCategory
