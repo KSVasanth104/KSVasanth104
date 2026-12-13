@@ -78,6 +78,23 @@
 
     <PreferenceCategory
         app:iconSpaceReserved="false"
+        app:title="YouTube app with the screen off">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="yt_handoff"
+            app:summary="When the YouTube app stops because you turned the screen off, Drive Tube carries on the same video as audio, from the same point"
+            app:title="Keep YouTube playing with the screen off" />
+
+        <Preference
+            app:iconSpaceReserved="false"
+            app:key="yt_handoff_access"
+            app:title="Allow Drive Tube to see what YouTube plays" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
         app:title="Talk with Gemini">
 
         <Preference

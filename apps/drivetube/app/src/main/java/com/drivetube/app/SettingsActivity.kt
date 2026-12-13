@@ -161,6 +161,10 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            findPreference<Preference>("yt_handoff_access")?.setOnPreferenceClickListener {
+                showHandoffAccess()
+                true
+            }
             findPreference<Preference>("voice_log")?.setOnPreferenceClickListener {
                 val ctx = requireContext()
                 AlertDialog.Builder(ctx)
@@ -280,6 +284,32 @@ class SettingsActivity : AppCompatActivity() {
          * Android Auto lists only apps installed from the Play Store unless "Unknown sources" is on in
          * its hidden developer settings. DriveTube is installed from GitHub, so this is needed once.
          */
+        private fun showHandoffAccess() {
+            val ctx = requireContext()
+            if (YouTubeHandoff.allowed(ctx)) {
+                Toast.makeText(ctx, "Already allowed", Toast.LENGTH_SHORT).show()
+                return
+            }
+            AlertDialog.Builder(ctx)
+                .setTitle("See what YouTube plays")
+                .setMessage("Android only lets an app see what another app is playing through \"Notification access\". " +
+                    "Drive Tube uses it only to see the YouTube video's name and position; it doesn't read or keep notifications.\n\n" +
+                    "1. Tap Open, then turn on Drive Tube.\n\n" +
+                    "If the switch is greyed out (\"Restricted setting\"): go to Settings › Apps › Drive Tube, tap ⋮ at the top " +
+                    "right, choose \"Allow restricted settings\", then come back and try again.\n\n" +
+                    "Also set Battery to Unrestricted (in Car autoplay) so Drive Tube may start playing with the screen off.")
+                .setPositiveButton("Open") { _, _ ->
+                    val component = android.content.ComponentName(ctx, YouTubeHandoff::class.java).flattenToString()
+                    val detail = Intent("android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS")
+                        .putExtra("android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME", component)
+                    if (Build.VERSION.SDK_INT < 30 || runCatching { startActivity(detail) }.isFailure) {
+                        runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+
         private fun showAndroidAutoHelp() {
             val ctx = requireContext()
             val gearhead = "com.google.android.projection.gearhead"
@@ -335,6 +365,9 @@ class SettingsActivity : AppCompatActivity() {
                 "Version ${AppUpdate.installedName(ctx)}. Checks automatically twice a day; tap to check now."
             findPreference<Preference>("drive_upload_all")?.summary =
                 "${MusicStore.driveCount()} songs in Google Drive · ${MusicStore.downloadCount()} on this phone"
+            findPreference<Preference>("yt_handoff_access")?.summary =
+                if (YouTubeHandoff.allowed(ctx)) "✓ Allowed"
+                else "Needed once: Android's \"Notification access\" for Drive Tube. Tap for the steps"
             findPreference<Preference>("gemini_key")?.summary =
                 if (Prefs.geminiKey.isEmpty()) "Not set. Tap to add a free key from Google AI Studio (takes a minute)."
                 else "✓ Saved (…${Prefs.geminiKey.takeLast(4)}). Tap to change it."

@@ -104,6 +104,9 @@ object Prefs {
     val nightLimitMb: Int? get() = sp.getString("night_limit", "max")?.toIntOrNull()
     val autoCleanup: Boolean get() = sp.getBoolean("auto_cleanup", true)
 
+    /** Carry on in Drive Tube when the YouTube app stops because the screen turned off. */
+    val youTubeHandoff: Boolean get() = sp.getBoolean("yt_handoff", true)
+
     // ---- Talk with Gemini ----
     var geminiKey: String
         get() = secret.getString("key", "")?.trim().orEmpty()
