@@ -48,6 +48,15 @@
             app:summary="DriveTube isn't in Android Auto, or not in its Customise launcher list? Tap for the one-time fix"
             app:title="Show DriveTube in Android Auto" />
 
+        <ListPreference
+            app:defaultValue="jump"
+            app:entries="@array/steer_names"
+            app:entryValues="@array/steer_values"
+            app:iconSpaceReserved="false"
+            app:key="steer_buttons"
+            app:title="Steering wheel ^ / v buttons"
+            app:useSimpleSummaryProvider="true" />
+
         <Preference
             app:iconSpaceReserved="false"
             app:key="voice_log"

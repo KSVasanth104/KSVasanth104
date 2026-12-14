@@ -107,6 +107,9 @@ object Prefs {
     /** Carry on in Drive Tube when the YouTube app stops because the screen turned off. */
     val youTubeHandoff: Boolean get() = sp.getBoolean("yt_handoff", true)
 
+    /** jump: the steering wheel's ^ / v jump 10 s (twice quickly: next song) | track: next / previous song */
+    val steerButtons: String get() = sp.getString("steer_buttons", "jump") ?: "jump"
+
     // ---- Talk with Gemini ----
     var geminiKey: String
         get() = secret.getString("key", "")?.trim().orEmpty()

@@ -88,4 +88,12 @@
         <item>Leda</item>
         <item>Zephyr</item>
     </string-array>
+    <string-array name="steer_names">
+        <item>Jump 10 seconds (press twice quickly for the next song)</item>
+        <item>Next / previous song</item>
+    </string-array>
+    <string-array name="steer_values">
+        <item>jump</item>
+        <item>track</item>
+    </string-array>
 </resources>

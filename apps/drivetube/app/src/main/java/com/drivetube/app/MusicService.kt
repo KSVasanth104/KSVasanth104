@@ -211,7 +211,9 @@ class MusicService : MediaLibraryService() {
                 }
             }
         }
-        session = MediaLibrarySession.Builder(this, player, CarLibrary(this))
+        // The steering wheel's ^ / v buttons jump 10 s (twice quickly: next / previous song).
+        val steering = SteeringPlayer(player, packageName) { session }
+        session = MediaLibrarySession.Builder(this, steering, CarLibrary(this))
             .setSessionActivity(open)
             .build()
     }

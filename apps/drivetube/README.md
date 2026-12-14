@@ -115,6 +115,10 @@ then **Test it now**.
 - Talk works too, from YouTube as audio: "play Tamil news" (today's latest bulletins), "play Tamil
   news live" (a live news channel, audio only, roughly 1–2 MB a minute), podcasts, interviews,
   speeches, debates, comedy, stories, devotional talks, cricket commentary.
+- **Steering wheel ^ / v buttons** jump **10 seconds** forward / back in whatever is playing; press twice
+  quickly for the next / previous song. (Settings › Car autoplay › *Steering wheel ^ / v buttons* switches
+  back to plain next / previous song.) The volume +/− buttons stay volume: the car handles those itself
+  and never passes them to the phone.
 - **DriveTube missing in Android Auto?** Android Auto hides apps that aren't from the Play Store. Turn on
   **Unknown sources** once: Android Auto settings › tap *Version* about 10 times › ⋮ › *Developer
   settings* › tick *Unknown sources*, then reconnect the phone to the car. DriveTube then shows up, also
