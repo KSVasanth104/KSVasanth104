@@ -28,6 +28,30 @@ import java.util.concurrent.Executors
  */
 class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
 
+    /** Set by MusicService: the player that turns ^ / v presses into 10-second jumps. */
+    var steering: SteeringPlayer? = null
+
+    /**
+     * Keys from the steering wheel or a Bluetooth device. The notification's own buttons also come
+     * here; those keep skipping songs.
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: android.content.Intent): Boolean {
+        val steer = steering ?: return false
+        if (Prefs.steerButtons != "jump" || session.isMediaNotificationController(controllerInfo)) return false
+        @Suppress("DEPRECATION")
+        val key = intent.getParcelableExtra<android.view.KeyEvent>(android.content.Intent.EXTRA_KEY_EVENT) ?: return false
+        val forward = when (key.keyCode) {
+            android.view.KeyEvent.KEYCODE_MEDIA_NEXT, android.view.KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> true
+            android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, android.view.KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> false
+            else -> return false
+        }
+        if (key.action != android.view.KeyEvent.ACTION_DOWN) return true
+        if (key.repeatCount > 0) return true  // held down: one press only
+        steer.mediaKey(forward, controllerInfo.packageName)
+        return true
+    }
+
     private val worker = MoreExecutors.listeningDecorator(Executors.newSingleThreadExecutor())
     private var lastParent: String? = null
     private val main = Handler(Looper.getMainLooper())

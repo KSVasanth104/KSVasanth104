@@ -89,7 +89,9 @@ class PlaybackService : Service() {
     private fun steer(forward: Boolean) {
         val skip = { if (forward) PlayerBridge.next() else PlayerBridge.previous() }
         val s = PlayerBridge.state
-        if (Prefs.steerButtons != "jump" || s.duration <= 0 || s.isAd) { skip(); return }
+        val jump = Prefs.steerButtons == "jump" && s.duration > 0 && !s.isAd
+        VoiceLog.add("Steering ${if (forward) "next" else "previous"} (browser video): ${if (jump) "jump 10 s" else "skip"}")
+        if (!jump) { skip(); return }
         val waiting = steerPending
         if (waiting != null && steerForward == forward) {
             steerHandler.removeCallbacks(waiting)

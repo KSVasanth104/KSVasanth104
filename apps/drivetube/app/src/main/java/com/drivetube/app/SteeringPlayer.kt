@@ -39,6 +39,16 @@ class SteeringPlayer(
     private fun canJump(): Boolean =
         isCurrentMediaItemSeekable && !isCurrentMediaItemLive && duration != C.TIME_UNSET && duration > 0
 
+    /**
+     * A steering wheel / Bluetooth key. Media3 credits these to Drive Tube's own notification, so
+     * they come here from [CarLibrary.onMediaButtonEvent] instead of through [seekToNext].
+     */
+    fun mediaKey(forward: Boolean, from: String) {
+        val jump = canJump()
+        VoiceLog.add("Steering ${if (forward) "next" else "previous"} from $from: ${if (jump) "jump 10 s" else "can't jump here, skipping"}")
+        if (forward) press(true) { super.seekToNextMediaItem() } else press(false) { super.seekToPreviousMediaItem() }
+    }
+
     private fun press(forward: Boolean, skip: () -> Unit) {
         val waiting = pending
         if (waiting != null && pendingForward == forward) {
