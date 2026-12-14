@@ -81,34 +81,25 @@ class PlaybackService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private val steerHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var steerPending: Runnable? = null
-    private var steerForward = false
+    private val steerKeys by lazy {
+        SteerKeys(
+            "browser video",
+            canJump = { PlayerBridge.state.let { it.duration > 0 && !it.isAd } },
+            jump = { forward ->
+                val now = PlayerBridge.state
+                val target = now.position + if (forward) 10.0 else -10.0
+                if (forward && target >= now.duration - 1) PlayerBridge.next() else PlayerBridge.seekTo(target.coerceAtLeast(0.0))
+            },
+            skip = { forward -> if (forward) PlayerBridge.next() else PlayerBridge.previous() },
+            gemini = { TalkActivity.fromSteering(this) },
+        )
+    }
 
-    /** The steering wheel's ^ / v: one press jumps 10 s, two quick presses change the video. */
+    /** The steering wheel's ^ / v: see [SteerKeys]. */
     private fun steer(forward: Boolean) {
-        val skip = { if (forward) PlayerBridge.next() else PlayerBridge.previous() }
-        val s = PlayerBridge.state
-        val jump = Prefs.steerButtons == "jump" && s.duration > 0 && !s.isAd
-        VoiceLog.add("Steering ${if (forward) "next" else "previous"} (browser video): ${if (jump) "jump 10 s" else "skip"}")
-        if (!jump) { skip(); return }
-        val waiting = steerPending
-        if (waiting != null && steerForward == forward) {
-            steerHandler.removeCallbacks(waiting)
-            steerPending = null
-            skip()
-            return
-        }
-        waiting?.let { steerHandler.removeCallbacks(it); it.run() }
-        val r = Runnable {
-            steerPending = null
-            val now = PlayerBridge.state
-            val target = now.position + if (forward) 10.0 else -10.0
-            if (forward && target >= now.duration - 1) skip() else PlayerBridge.seekTo(target)
-        }
-        steerPending = r
-        steerForward = forward
-        steerHandler.postDelayed(r, 450)
+        if (Prefs.steerButtons != "jump") { if (forward) PlayerBridge.next() else PlayerBridge.previous(); return }
+        val from = runCatching { session.currentControllerInfo?.packageName }.getOrNull() ?: "car"
+        steerKeys.press(forward, from)
     }
 
     override fun onCreate() {

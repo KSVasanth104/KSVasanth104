@@ -72,6 +72,17 @@ object Speech {
         }
     }
 
+    /** Says [text] now, through the media audio (heard in the car). */
+    fun say(ctx: Context, text: String) = whenReady(ctx) { t ->
+        t?.setAudioAttributes(
+            android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
+        t?.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "say-${counter.incrementAndGet()}")
+    }
+
     /** Blocking (call off the main thread): writes [text] to an audio file. */
     fun toFile(ctx: Context, text: String): File? {
         val ready = CountDownLatch(1)

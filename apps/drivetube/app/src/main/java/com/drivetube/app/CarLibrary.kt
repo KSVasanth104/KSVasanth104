@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.Settings
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -83,13 +82,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
      * When the phone isn't set up for it yet, says what to do instead.
      */
     private fun talk(session: MediaSession, query: String): ListenableFuture<MediaItemsWithStartPosition> {
-        val problem = when {
-            Prefs.geminiKey.isEmpty() -> "To talk with Gemini, first add your Gemini key on the phone: DriveTube, Settings, Talk with Gemini."
-            !TalkActivity.readyHandsFree(ctx) -> "To talk with Gemini, open Talk on the phone once and allow the microphone."
-            !Settings.canDrawOverlays(ctx) -> "To start Gemini from the car, allow DriveTube to appear on top, in DriveTube Settings, Car autoplay."
-            !Net.isOnline(ctx) -> "There's no signal for Gemini right now."
-            else -> null
-        }
+        val problem = TalkActivity.carProblem(ctx)
         if (problem != null) {
             VoiceLog.add("Talk not started: $problem")
             return voiceRequest(session) { spoken(problem) }

@@ -53,6 +53,39 @@ class TalkActivity : AppCompatActivity() {
             if (fromCar) OverlayLaunch.start(ctx, i) else ctx.startActivity(i)
         }
 
+        /** Why Talk can't start from the car right now (said out loud there), or null when it can. */
+        fun carProblem(ctx: Context): String? = when {
+            Prefs.geminiKey.isEmpty() -> "To talk with Gemini, first add your Gemini key on the phone: DriveTube, Settings, Talk with Gemini."
+            !readyHandsFree(ctx) -> "To talk with Gemini, open Talk on the phone once and allow the microphone."
+            !android.provider.Settings.canDrawOverlays(ctx) -> "To start Gemini from the car, allow DriveTube to appear on top, in DriveTube Settings, Car autoplay."
+            !Net.isOnline(ctx) -> "There's no signal for Gemini right now."
+            else -> null
+        }
+
+        /** ^ v ^ on the steering wheel: start a chat, or end the one that's on. */
+        fun fromSteering(ctx: Context) {
+            val app = ctx.applicationContext
+            if (Talk.active) {
+                VoiceLog.add("^ v ^: ending the Gemini chat")
+                TalkService.stop(app)
+                return
+            }
+            val problem = carProblem(app)
+            if (problem != null) {
+                VoiceLog.add("Talk not started: $problem")
+                Speech.say(app, problem)
+                return
+            }
+            val asked = android.os.SystemClock.elapsedRealtime()
+            open(app, null, fromCar = true)
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (shownAt < asked) {
+                    VoiceLog.add("Talk screen didn't open on the phone (Android blocked it)")
+                    Speech.say(app, "I couldn't open Gemini on the phone. Unlock the phone once, then try again.")
+                }
+            }, 4_000)
+        }
+
         /** Ready to talk from the car without touching the phone: a key and the microphone allowed. */
         fun readyHandsFree(ctx: Context): Boolean =
             Prefs.geminiKey.isNotEmpty() &&
