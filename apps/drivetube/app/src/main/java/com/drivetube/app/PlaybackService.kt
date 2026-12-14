@@ -81,6 +81,34 @@ class PlaybackService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private val steerHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var steerPending: Runnable? = null
+    private var steerForward = false
+
+    /** The steering wheel's ^ / v: one press jumps 10 s, two quick presses change the video. */
+    private fun steer(forward: Boolean) {
+        val skip = { if (forward) PlayerBridge.next() else PlayerBridge.previous() }
+        val s = PlayerBridge.state
+        if (Prefs.steerButtons != "jump" || s.duration <= 0 || s.isAd) { skip(); return }
+        val waiting = steerPending
+        if (waiting != null && steerForward == forward) {
+            steerHandler.removeCallbacks(waiting)
+            steerPending = null
+            skip()
+            return
+        }
+        waiting?.let { steerHandler.removeCallbacks(it); it.run() }
+        val r = Runnable {
+            steerPending = null
+            val now = PlayerBridge.state
+            val target = now.position + if (forward) 10.0 else -10.0
+            if (forward && target >= now.duration - 1) skip() else PlayerBridge.seekTo(target)
+        }
+        steerPending = r
+        steerForward = forward
+        steerHandler.postDelayed(r, 450)
+    }
+
     override fun onCreate() {
         super.onCreate()
         running = true
@@ -88,8 +116,9 @@ class PlaybackService : Service() {
             setCallback(object : MediaSessionCompat.Callback() {
                 override fun onPlay() = PlayerBridge.play()
                 override fun onPause() = PlayerBridge.pause()
-                override fun onSkipToNext() = PlayerBridge.next()
-                override fun onSkipToPrevious() = PlayerBridge.previous()
+                // From the car or a Bluetooth button: jump 10 s; twice quickly for the next / previous video.
+                override fun onSkipToNext() = steer(true)
+                override fun onSkipToPrevious() = steer(false)
                 override fun onSeekTo(pos: Long) = PlayerBridge.seekTo(pos / 1000.0)
                 override fun onStop() {
                     PlayerBridge.pause()
