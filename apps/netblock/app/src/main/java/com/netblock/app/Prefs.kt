@@ -16,7 +16,7 @@ object Prefs {
         sp(ctx).edit().putBoolean(KEY_ENABLED, on).apply()
     }
 
-    fun blocked(ctx: Context): Set<String> =
+    fun blocked(ctx: Context): MutableSet<String> =
         HashSet(sp(ctx).getStringSet(KEY_BLOCKED, emptySet()) ?: emptySet())
 
     fun setBlocked(ctx: Context, pkg: String, block: Boolean) {
