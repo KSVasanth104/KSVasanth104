@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#C62828</color>
+    <color name="status_on">#C62828</color>
+    <color name="status_off">#546E7A</color>
+    <color name="blocked_text">#C62828</color>
+    <color name="allowed_text">#2E7D32</color>
+    <color name="ic_launcher_bg">#C62828</color>
+</resources>

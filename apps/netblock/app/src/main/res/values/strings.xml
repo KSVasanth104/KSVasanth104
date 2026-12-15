@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NetBlock</string>
+    <string name="master_switch">Blocking on or off</string>
+    <string name="status_on">Blocking is ON</string>
+    <string name="status_off">Blocking is OFF</string>
+    <string name="status_starting">Starting…</string>
+    <string name="status_starting_detail">Turning on blocking</string>
+    <string name="status_none_chosen">Switch on an app below to block it</string>
+    <string name="status_off_none">Choose apps below, then turn this on</string>
+    <plurals name="status_on_detail">
+        <item quantity="one">%d app has no internet</item>
+        <item quantity="other">%d apps have no internet</item>
+    </plurals>
+    <plurals name="status_off_detail">
+        <item quantity="one">%d app chosen. Turn on to block it</item>
+        <item quantity="other">%d apps chosen. Turn on to block them</item>
+    </plurals>
+    <string name="how_it_works">Apps you switch on below can\'t use the internet, on Wi-Fi or mobile data. All other apps work normally. Android shows a key (VPN) icon while blocking is on. No data is sent anywhere.</string>
+    <string name="search_hint">Search apps</string>
+    <string name="no_apps">No apps found</string>
+    <string name="app_blocked">No internet</string>
+    <string name="app_allowed">Allowed</string>
+    <string name="block_app">Block internet for %1$s</string>
+    <string name="choose_first">Choose at least one app to block first</string>
+    <string name="need_permission">NetBlock needs the VPN permission to block apps. If another VPN app is set to \"Always-on\", turn that off first.</string>
+</resources>
