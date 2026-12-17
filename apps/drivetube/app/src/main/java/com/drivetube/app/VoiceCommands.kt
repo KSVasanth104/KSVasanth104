@@ -22,7 +22,7 @@ object VoiceCommands {
     private val filler = Regex(
         "\\b(please|play|playing|put on|start|listen to|i want to hear|i want|can you|could you|me|some|a|an|the|" +
             "song|songs|music|track|tracks|playlist|mix|collection|hits|on drive ?tube|from drive ?tube|in drive ?tube|drive ?tube|" +
-            "tamil|hindi|telugu|malayalam|kannada|english|for)\\b"
+            "tamil|hindi|telugu|malayalam|kannada|english|for|my)\\b"
     )
 
     private val collections = listOf(
@@ -70,8 +70,12 @@ object VoiceCommands {
         "\\b(song|songs|music|track|tracks|album|albums|playlist|bgm|hits|lyrics|lyric|paatu|paattu|paadal|paadalgal)\\b|" +
             "பாட்டு|பாடல்|\\w \\bby\\b \\w"
     )
-    /** DriveTube's own lists work without saying "songs": "play my liked", "play downloads". */
+
+    /** DriveTube's own lists work without saying "playlist": "play my liked", "play downloads". */
     private val ownLists = setOf(MusicStore.LIKED, MusicStore.DOWNLOADS, "foryou")
+
+    /** Saying "playlist" means one of the playlists ("play travel song playlist"); without it, a YouTube search. */
+    private val playlistWord = Regex("\\b(playlist|playlists|play list)\\b")
 
     private val liveWord = Regex("\\b(live|now live|live stream)\\b")
 
@@ -94,24 +98,33 @@ object VoiceCommands {
         // Songs only when asked for by name: "play Vaathi Coming song", "Anirudh songs", "gym music".
         // Anything else ("Airbus vs Boeing", "podcast on women's struggle") is a YouTube video, as audio.
         val wantsMusic = musicWord.containsMatchIn(q)
+        val wantsPlaylist = playlistWord.containsMatchIn(q)
 
         // "play music", "shuffle everything", "play anything"
         if (rest(q).isEmpty() || rest(q, everything).isEmpty()) {
             return Result("Shuffle everything", Recommender.shuffleAll(ctx)).orNullIfEmpty()
         }
 
-        // A built-in collection: "trending songs", "play my liked songs", "90s hits"
+        // One of the playlists by name: "play travel song playlist", "play my gym playlist".
+        val wanted = rest(q)
+        if (wantsPlaylist) MusicStore.collections().firstOrNull { c -> rest(normalize(c.name)) == wanted }?.let { c ->
+            val tracks = MusicStore.tracksOf(c.id)
+            if (tracks.isNotEmpty()) return Result(c.name, if (c.id == "trending" || c.id == "top") tracks else Taste.freshOrder(tracks))
+        }
+
+        // A built-in playlist: "trending playlist", "90s hits playlist", "play my liked songs".
         for ((re, id) in collections) {
-            if (!wantsMusic && id !in ownLists) continue
+            if (!wantsPlaylist && id !in ownLists) continue
             if (re.containsMatchIn(q) && rest(q, re).isEmpty()) {
                 val tracks = MusicStore.tracksOf(id)
-                if (tracks.isNotEmpty()) return Result(MusicStore.name(id).ifBlank { id }, Taste.freshOrder(tracks))
+                if (tracks.isNotEmpty()) return Result(MusicStore.name(id).ifBlank { id }, if (id == "trending" || id == "top") tracks else Taste.freshOrder(tracks))
             }
         }
 
-        // A genre / mood: "gym songs", "some love songs", "road trip music"
+        // A genre / mood playlist: "travel song playlist", "gym playlist". Without "playlist"
+        // ("play travel songs") it's a YouTube search instead.
         for ((re, key) in moods) {
-            if (!wantsMusic) break
+            if (!wantsPlaylist) break
             if (re.containsMatchIn(q) && rest(q, re).isEmpty()) {
                 val id = "mood_$key"
                 if (!MusicStore.hasMood(key)) MusicStore.addMoods(listOf(key))

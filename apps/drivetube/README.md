@@ -21,8 +21,11 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 - **YouTube** tab (also the video icon at the top): YouTube videos as **thumbnails**, starting with
   songs in your language. Search anything; tapping a video plays it **as audio only** in the music
   player, with related videos queued after it. No video is streamed.
-- **Shuffle everything** (top of Home): one mix across all categories (every genre, For you, New,
-  Trending, decades, liked), taking turns so you hear a bit of everything. Also a car autoplay choice.
+- **Shuffle everything** (top of Home): **today's hits first** (Trending and Top taking turns, in chart
+  order), then newer songs (New, 2020s, albums, genres, For you, liked), then old hits (2010s back to
+  the 80s). Only songs in your music language (songs plainly in another language are left out). Hits
+  heard in the last day, and other songs heard in the last 3 days, wait until the end. Also a car
+  autoplay choice. Shuffling a collection also puts its trending songs first.
 - **Search** YouTube Music songs, **Like** songs, make **playlists**, see **Recently played**.
 - Lock-screen and notification controls, car display, steering-wheel buttons; pauses when
   Bluetooth/headphones disconnect.
@@ -31,7 +34,8 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 - Music always streams **audio only**. In *Auto* quality it uses the **best** stream on Wi-Fi and the
   **data-saver** stream (~64 kbps, about 0.5 MB a minute) on mobile data or a weak signal. The muffled
   ~30 kbps streams YouTube also offers are never used. Overnight downloads are in the best quality.
-- **Shuffle everything** on mobile data plays the songs already on the phone first.
+- **Shuffle everything** on mobile data plays songs already on the phone first within each group
+  (today's hits, newer, old), so the hits still come first.
 - Songs you've played are **cached** (400 MB), so replaying them costs no data.
 - **Browser:** when you leave the app or the screen turns off during a YouTube video, it continues
   as **audio only** (about 10× less data) and switches back to the video when you return.
@@ -109,7 +113,7 @@ then **Test it now**.
 - Connect the phone to the car's USB port for **Android Auto**. DriveTube appears as a music app with
   Shuffle everything, For you, New, Trending, your genres, Liked and Downloaded.
 - **Hold the voice button on the steering wheel** (long press) for Google Assistant / Gemini and say
-  "play gym songs on DriveTube", "play Anirudh songs on DriveTube", "play trending songs on
+  "play gym playlist on DriveTube", "play Anirudh songs on DriveTube", "play trending playlist on
   DriveTube", "shuffle everything on DriveTube" or "play Vaathi Coming video on DriveTube". Songs,
   artists, films, genres, collections and YouTube videos (as audio) all work.
 - Talk works too, from YouTube as audio: "play Tamil news" (today's latest bulletins), "play Tamil
@@ -171,6 +175,9 @@ on afterwards.
   for it are trailers and video songs; say "trailer", "full movie" or "video" to get those instead. Without it, Drive Tube plays the best **YouTube video** on
   it as audio: "play Airbus vs Boeing on Drive Tube", "play podcast on women's struggle on Drive Tube".
   "Play music", "liked songs" and "downloads" still play your own lists.
+- **Playlists:** say **"playlist"** for one of the playlists: "play travel song playlist on Drive Tube",
+  "gym playlist", "trending playlist", or a playlist you made, by its name. Without "playlist" ("play
+  travel songs") it's a YouTube search, as audio.
 - **News in the car:** Google blocks "play … news" as video while driving. Say **"Play Tamil
   seithigal on DriveTube"** or **"Play Tamil news podcast on DriveTube"** instead.
 - **On the phone:** the ✦ button on Home, a question asked to DriveTube's microphone, or

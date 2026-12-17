@@ -83,9 +83,11 @@ object Taste {
      */
     fun freshOrder(tracks: List<Track>): List<Track> {
         val now = System.currentTimeMillis()
+        val hot = Recommender.hotIds()
         return tracks.distinctBy { it.id }.shuffled().sortedBy { t ->
             val last = lastPlayed(t.id)
-            when {
+            // Within the same freshness, songs trending right now come first.
+            val fresh = when {
                 disliked(t.id) -> 9
                 last == 0L -> 0
                 now - last > 30 * DAY -> 1
@@ -95,6 +97,7 @@ object Taste {
                 now - last > DAY -> 5
                 else -> 6
             }
+            fresh * 2 + if (t.id in hot) 0 else 1
         }
     }
 
@@ -186,34 +189,75 @@ object Recommender {
             .take(60)
     }
 
+    /** Trending and top songs: what people are playing right now. */
+    fun hotIds(): Set<String> = (MusicStore.tracksOf("trending") + MusicStore.tracksOf("top")).mapTo(HashSet()) { it.id }
+
+    private val OLD = listOf("2010s", "2000s", "90s", "80s")
+
     /**
-     * Songs from every category taking turns (For you, New, Trending, each genre, decades, liked),
-     * each category in "fresh" order, so a shuffle covers everything instead of one kind of song.
-     * [accept] filters songs (e.g. only ones not downloaded yet).
+     * Everything, in the order to play it: today's hits first (Trending and Top taking turns, in chart
+     * order), then newer songs (New, 2020s, albums, genres, For you, liked, downloads), then old hits
+     * (2010s back to the 80s). Only songs in the music language. [accept] filters songs (e.g. only
+     * ones not downloaded yet).
      */
-    fun mixAll(max: Int, perCategory: Int = 60, accept: (Track) -> Boolean = { true }): List<Track> {
-        val all = interleave(Int.MAX_VALUE, perCategory, accept)
-        // Songs heard in the last few days wait until the end, oldest first, so a repeat comes days
-        // later rather than a few songs later.
-        val (recent, rest) = all.partition { Taste.playedWithin(it.id, REPEAT_GAP) }
-        return (rest + recent.sortedBy { Taste.lastPlayed(it.id) }).take(max)
+    fun mixAll(max: Int, perCategory: Int = 60, accept: (Track) -> Boolean = { true }): List<Track> =
+        ordered(perCategory, accept).map { it.first }.take(max)
+
+    /** How long before a song may come round again in a shuffle; today's hits sooner. */
+    private const val REPEAT_GAP = 3 * DAY
+    private const val HOT_GAP = DAY
+
+    /**
+     * Songs in play order with their group: 0 today's hits, 1 newer songs, 2 old hits, 3 heard lately.
+     * Songs heard lately wait until the end, oldest first, so a repeat comes days later.
+     */
+    private fun ordered(perCategory: Int, accept: (Track) -> Boolean): List<Pair<Track, Int>> {
+        val lang = Lang.chosen()
+        val ok = { t: Track -> !Taste.disliked(t.id) && Lang.fits(t, lang) && accept(t) }
+        fun pick(list: List<Track>) = list.filter(ok).take(perCategory)
+
+        val hot = listOf(pick(MusicStore.tracksOf("trending")), pick(MusicStore.tracksOf("top")))
+        val old = OLD.map { pick(Taste.freshOrder(MusicStore.tracksOf(it))) }
+        // Old hits wait for their turn, even when they're also liked or downloaded.
+        val oldIds = OLD.flatMapTo(HashSet()) { MusicStore.tracksOf(it).map { t -> t.id } }
+        fun pickNewer(list: List<Track>) = pick(list.filter { it.id !in oldIds })
+
+        // Songs found by searches in the music language; liked / downloaded / For you songs must be
+        // one of these, or plainly in the language themselves.
+        val searched = MusicStore.collections().filter { it.smart && it.id != "foryou" }
+            .flatMapTo(HashSet()) { MusicStore.tracksOf(it.id).map { t -> t.id } }
+        val inLanguage = { t: Track -> lang == null || t.id in searched || Lang.shows(t, lang) }
+        val middle = mutableListOf<List<Track>>()
+        MusicStore.collections().filter { it.smart && it.id !in OLD && it.id != "trending" && it.id != "top" }.forEach { c ->
+            val list = MusicStore.tracksOf(c.id).let { if (c.id == "foryou") it.filter(inLanguage) else it }
+            middle += pickNewer(Taste.freshOrder(list))
+        }
+        middle += pickNewer(Taste.freshOrder(MusicStore.tracksOf(MusicStore.LIKED).filter(inLanguage)))
+        middle += pickNewer(Taste.freshOrder(MusicStore.tracksOf(MusicStore.DOWNLOADS).filter(inLanguage)))
+
+        val seen = HashSet<String>()
+        val out = mutableListOf<Pair<Track, Int>>()
+        listOf(interleave(hot, shuffleSources = false), interleave(middle), interleave(old)).forEachIndexed { group, songs ->
+            songs.forEach { if (seen.add(it.id)) out += it to group }
+        }
+        val (later, now) = out.partition { (t, group) -> Taste.playedWithin(t.id, if (group == 0) HOT_GAP else REPEAT_GAP) }
+        return now + later.sortedBy { Taste.lastPlayed(it.first.id) }.map { it.first to 3 }
     }
 
-    /** How long before a song may come round again in a shuffle. */
-    private const val REPEAT_GAP = 3 * DAY
-
     /**
-     * "Shuffle everything". On mobile data or without signal, songs already on the phone (from the
-     * overnight downloads) come first, so the drive costs little data and never waits for a song.
+     * "Shuffle everything": today's hits first, then newer, then old songs (see [mixAll]). Without
+     * signal or with a weak one, songs already on the phone come first so nothing waits; on mobile
+     * data, songs on the phone come first within each group, to save data.
      */
     fun shuffleAll(ctx: android.content.Context, max: Int = 400): List<Track> {
-        val mix = mixAll(max = Int.MAX_VALUE, perCategory = 400)
-        val phoneFirst = MusicPlayer.offlineNow(ctx) || Net.isMetered(ctx) || Net.isWeak(ctx)
-        val ordered = if (!phoneFirst) mix else {
-            val (onPhone, online) = mix.partition { MusicCache.availableOffline(it.id) }
-            onPhone + online
+        val mix = ordered(perCategory = 400) { true }
+        val onPhone = { t: Track -> MusicCache.availableOffline(t.id) }
+        val list = when {
+            MusicPlayer.offlineNow(ctx) || Net.isWeak(ctx) -> mix.map { it.first }.partition(onPhone).let { (a, b) -> a + b }
+            Net.isMetered(ctx) -> mix.sortedBy { (t, group) -> group * 2 + if (onPhone(t)) 0 else 1 }.map { it.first }
+            else -> mix.map { it.first }
         }
-        return ordered.take(max)
+        return list.take(max)
     }
 
     /**
@@ -241,18 +285,14 @@ object Recommender {
     private fun artistKey(a: String): String =
         a.substringBefore(",").substringBefore(" & ").substringBefore(" ft").trim().lowercase()
 
-    private fun interleave(max: Int, perCategory: Int, accept: (Track) -> Boolean): List<Track> {
-        val sources = mutableListOf<List<Track>>()
-        sources += Taste.freshOrder(MusicStore.tracksOf(MusicStore.LIKED))
-        MusicStore.collections().filter { it.smart }.forEach { c -> sources += Taste.freshOrder(MusicStore.tracksOf(c.id)) }
-        sources += Taste.freshOrder(MusicStore.tracksOf(MusicStore.DOWNLOADS))
-        val queues = sources.map { src ->
-            src.filterNot { Taste.disliked(it.id) }.filter(accept).take(perCategory).toMutableList()
-        }.filter { it.isNotEmpty() }.shuffled().toMutableList()
+    /** The lists take turns, one song each. */
+    private fun interleave(sources: List<List<Track>>, shuffleSources: Boolean = true): List<Track> {
+        val queues = sources.filter { it.isNotEmpty() }.map { it.toMutableList() }
+            .let { if (shuffleSources) it.shuffled() else it }.toMutableList()
         val out = LinkedHashMap<String, Track>()
-        while (out.size < max && queues.isNotEmpty()) {
+        while (queues.isNotEmpty()) {
             val iter = queues.iterator()
-            while (iter.hasNext() && out.size < max) {
+            while (iter.hasNext()) {
                 val q = iter.next()
                 var added = false
                 while (q.isNotEmpty() && !added) {
@@ -268,7 +308,7 @@ object Recommender {
     /** More songs like [seed] for when the queue runs out. */
     fun more(seed: String, exclude: Set<String>): List<Track> =
         runCatching { YouTubeMusic.related(seed) }.getOrDefault(emptyList())
-            .filter { it.id !in exclude && (it.duration == 0L || it.duration in 90..900) }
+            .filter { it.id !in exclude && (it.duration == 0L || it.duration in 90..900) && Lang.fits(it) }
             .filterNot { Taste.disliked(it.id) || Taste.playedWithin(it.id, 3 * DAY) }
             .take(10)
 }
