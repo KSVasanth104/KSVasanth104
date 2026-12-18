@@ -30,12 +30,6 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
  */
 class MusicService : MediaLibraryService() {
 
-    companion object {
-        /** Drive Tube's music is playing (readable without a controller, e.g. from YouTubeHandoff). */
-        @Volatile var playingNow = false
-            private set
-    }
-
     private var session: MediaLibrarySession? = null
     private var errorsInRow = 0
 
@@ -127,7 +121,6 @@ class MusicService : MediaLibraryService() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                playingNow = isPlaying
                 // Talking with Gemini: the "play" Google sends after a car voice request waits until the chat ends.
                 if (isPlaying && Talk.holdsMusic()) {
                     Talk.musicWasPlaying = true

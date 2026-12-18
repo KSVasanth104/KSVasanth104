@@ -5,8 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioManager
-import android.media.AudioPlaybackConfiguration
 import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -28,9 +26,6 @@ import androidx.core.content.ContextCompat
  *
  * Android only lets an app see what other apps are playing through "notification access", so this
  * is a notification listener. It doesn't read or keep any notifications.
- *
- * Two signals, because YouTube doesn't always report its player properly: YouTube's media session,
- * and the phone's audio (any other app's media sound playing, and whether it stopped).
  */
 class YouTubeHandoff : NotificationListenerService() {
 
@@ -41,10 +36,6 @@ class YouTubeHandoff : NotificationListenerService() {
 
         fun allowed(ctx: Context): Boolean =
             NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
-
-        /** Android has started the watcher (access alone isn't enough: it must also connect). */
-        @Volatile var connected = false
-            private set
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -56,27 +47,6 @@ class YouTubeHandoff : NotificationListenerService() {
     private var youTubePlayedAt = 0L
     private var screenOffAt = 0L
     private var handled = true
-    private var checks = 0
-
-    private var audio: AudioManager? = null
-    /** Another app's media sound is playing (not Drive Tube's), and when it last was. */
-    private var otherAudio = false
-    private var otherAudioAt = 0L
-
-    private val audioWatch = object : AudioManager.AudioPlaybackCallback() {
-        override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
-            sampleAudio()
-            main.postDelayed({ sampleAudio() }, 300)
-        }
-    }
-
-    private fun ours() = MusicService.playingNow || PlayerBridge.state.playing
-
-    private fun sampleAudio() {
-        val now = audio?.isMusicActive == true && !ours()
-        if (now || otherAudio) otherAudioAt = SystemClock.elapsedRealtime()
-        otherAudio = now
-    }
 
     private val sessionsChanged = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         watch(list.orEmpty())
@@ -90,13 +60,7 @@ class YouTubeHandoff : NotificationListenerService() {
                 Intent.ACTION_SCREEN_OFF -> {
                     screenOffAt = SystemClock.elapsedRealtime()
                     handled = false
-                    checks = 0
                     if (youTubePlayingNow()) youTubePlayedAt = screenOffAt
-                    sampleAudio()
-                    if (otherAudio) otherAudioAt = screenOffAt
-                    if (recent(youTubePlayedAt) || recent(otherAudioAt)) {
-                        VoiceLog.add("Screen off: YouTube played ${ago(youTubePlayedAt)}, other audio ${ago(otherAudioAt)} (YouTube players: ${watched.size})")
-                    }
                     // YouTube takes a moment to pause; with Premium it keeps playing, so check twice.
                     main.postDelayed({ check("screen off") }, 1_500)
                     main.postDelayed({ check("screen off") }, 4_000)
@@ -106,14 +70,8 @@ class YouTubeHandoff : NotificationListenerService() {
         }
     }
 
-    private fun recent(at: Long) = screenOffAt != 0L && at >= screenOffAt - WINDOW_MS
-    private fun ago(at: Long) = if (at == 0L) "never" else "${(screenOffAt - at).coerceAtLeast(0) / 1000.0}s before"
-
     override fun onListenerConnected() {
         super.onListenerConnected()
-        connected = true
-        audio = getSystemService(AudioManager::class.java)
-        runCatching { audio?.registerAudioPlaybackCallback(audioWatch, main) }
         val sm = getSystemService(MediaSessionManager::class.java)
         sessions = sm
         val me = ComponentName(this, YouTubeHandoff::class.java)
@@ -132,7 +90,6 @@ class YouTubeHandoff : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
-        connected = false
         stopWatching()
         super.onListenerDisconnected()
     }
@@ -171,21 +128,12 @@ class YouTubeHandoff : NotificationListenerService() {
     private fun youTubePlayingNow(): Boolean =
         watched.values.any { (c, _) -> c.playbackState?.state == PlaybackState.STATE_PLAYING }
 
-    /**
-     * The screen is off, and YouTube (or another app's sound) was playing right up to then but has
-     * stopped: play the music.
-     */
+    /** The screen is off, and YouTube was playing right up to then but has stopped: play the music. */
     private fun check(why: String) {
         if (handled || !Prefs.youTubeHandoff) return
         if (getSystemService(PowerManager::class.java)?.isInteractive != false) return // screen is on
-        if (!recent(youTubePlayedAt) && !recent(otherAudioAt)) return // nothing was playing
-        // Still sound (YouTube Premium, or a video app that keeps playing): leave it. YouTube's player
-        // sometimes still says "playing" after it went quiet, so the sound decides.
-        val sound = audio?.isMusicActive
-        if (sound == true || (sound == null && youTubePlayingNow())) {
-            if (++checks == 2) VoiceLog.add("Screen off: still playing (YouTube Premium?), not resuming")
-            return
-        }
+        if (screenOffAt == 0L || youTubePlayedAt < screenOffAt - WINDOW_MS) return // YouTube wasn't playing
+        if (youTubePlayingNow()) return // YouTube Premium: still playing
         handled = true
         VoiceLog.add("YouTube app stopped with the screen off ($why): resuming Drive Tube music")
         MusicPlayer.whenReady(applicationContext) { c ->
@@ -196,7 +144,7 @@ class YouTubeHandoff : NotificationListenerService() {
                 else -> MusicPlayer.shuffleEverything(applicationContext)
             }
             main.postDelayed({
-                if (!MusicService.playingNow) {
+                if (!MusicPlayer.isPlaying) {
                     VoiceLog.add("Music didn't start: Android may be holding Drive Tube back. Set Battery to Unrestricted in Settings › Car autoplay")
                 }
             }, 5_000)
@@ -205,7 +153,6 @@ class YouTubeHandoff : NotificationListenerService() {
 
     private fun stopWatching() {
         runCatching { sessions?.removeOnActiveSessionsChangedListener(sessionsChanged) }
-        runCatching { audio?.unregisterAudioPlaybackCallback(audioWatch) }
         watched.values.forEach { (c, cb) -> runCatching { c.unregisterCallback(cb) } }
         watched.clear()
         if (registered) {
@@ -215,7 +162,6 @@ class YouTubeHandoff : NotificationListenerService() {
     }
 
     override fun onDestroy() {
-        connected = false
         stopWatching()
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
