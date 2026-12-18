@@ -366,7 +366,8 @@ class SettingsActivity : AppCompatActivity() {
             findPreference<Preference>("drive_upload_all")?.summary =
                 "${MusicStore.driveCount()} songs in Google Drive · ${MusicStore.downloadCount()} on this phone"
             findPreference<Preference>("yt_handoff_access")?.summary =
-                if (YouTubeHandoff.allowed(ctx)) "✓ Allowed"
+                if (YouTubeHandoff.allowed(ctx) && YouTubeHandoff.connected) "✓ Allowed and watching"
+                else if (YouTubeHandoff.allowed(ctx)) "Allowed, but Android hasn't started it. Turn Drive Tube's notification access off and on again"
                 else "Needed once: Android's \"Notification access\" for Drive Tube. Tap for the steps"
             findPreference<Preference>("gemini_key")?.summary =
                 if (Prefs.geminiKey.isEmpty()) "Not set. Tap to add a free key from Google AI Studio (takes a minute)."

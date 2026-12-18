@@ -20,6 +20,12 @@ class DriveTubeApp : Application() {
         PlayerBridge.addListener(StateRecorder::onState)
         LibraryUpdater.schedule(this)
         NightPrep.schedule(this)
+        // After an update Android doesn't always reconnect the YouTube watcher by itself.
+        if (YouTubeHandoff.allowed(this)) runCatching {
+            android.service.notification.NotificationListenerService.requestRebind(
+                android.content.ComponentName(this, YouTubeHandoff::class.java)
+            )
+        }
     }
 
     private fun createChannels() {
