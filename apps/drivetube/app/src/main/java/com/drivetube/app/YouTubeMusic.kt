@@ -242,6 +242,23 @@ object YouTubeMusic {
      * Songs for an auto-updating collection. [round] changes every update, so each time the songs
      * come from a different mix of playlists instead of the same top one.
      */
+    /**
+     * One year's hits ("tamil hit songs 2019"): the songs of a hits playlist for that year, in the
+     * playlist's order. A different one of the top playlists each [round], for variety.
+     */
+    fun hitsOf(query: String, round: Int = 0): List<Track> {
+        val lists = runCatching { search(query, "music_playlists").filterIsInstance<PlaylistInfoItem>().take(3) }
+            .getOrDefault(emptyList())
+        if (lists.isNotEmpty()) {
+            val start = Math.floorMod(round, lists.size)
+            for (i in lists.indices) {
+                val t = runCatching { playlistTracks(lists[(start + i) % lists.size].url, 40) }.getOrDefault(emptyList())
+                if (t.size >= 10) return t
+            }
+        }
+        return searchSongs(query)
+    }
+
     fun collectionTracks(query: String, round: Int = 0): List<Track> {
         val q = query.trim()
         if (q.startsWith("http") && q.contains("list=")) return playlistTracks(q)

@@ -47,6 +47,9 @@ object MusicStore {
     private const val MAX_RECENT = 100
 
     const val FOR_YOU_QUERY = "@foryou"
+    /** "@years:tamil": the hits of every year, newest year first (see Recommender.yearHits). */
+    const val YEAR_HITS_PREFIX = "@years:"
+    const val YEAR_HITS = "yearhits"
 
     /** Genres / moods. [search] gets the music language in front of it. */
     class Mood(val key: String, val title: String, val search: String, val tamil: String? = null)
@@ -70,7 +73,7 @@ object MusicStore {
     private var moodsSeeded = false
 
     /** Raise when the built-in collections' searches change, so existing libraries pick them up. */
-    private const val DEFAULTS_VERSION = 3
+    private const val DEFAULTS_VERSION = 4
     private var defaultsVersion = 0
 
     private fun moodCollection(m: Mood, language: String): MusicCollection {
@@ -128,7 +131,7 @@ object MusicStore {
         return parts.joinToString(" | ")
     }
 
-    private val defaultIds = listOf("foryou", "new", "trending", "top", "2020s", "2010s", "2000s", "90s", "80s")
+    private val defaultIds = listOf("foryou", YEAR_HITS, "new", "trending", "top", "2020s", "2010s", "2000s", "90s", "80s")
 
     /** The built-in auto-updating collections, in the chosen music language. */
     private fun defaultsFor(language: String): List<MusicCollection> {
@@ -137,6 +140,7 @@ object MusicStore {
         val q = l.lowercase()
         return listOf(
             MusicCollection("foryou", "For you", FOR_YOU_QUERY, true),
+            MusicCollection(YEAR_HITS, "${l}Hits of every year", YEAR_HITS_PREFIX + q.trim(), true),
             MusicCollection("new", if (any) "New releases" else "New ${l}songs", if (any) "new music this week" else "new ${q}songs $YEAR", true, keepOffline = true),
             MusicCollection("trending", if (any) "Trending now" else "Trending ${l}songs", trendingQuery(language, any), true),
             MusicCollection("top", if (any) "Top songs right now" else "Top ${l}songs", if (any) "top 100 songs" else "top ${q}songs", true),

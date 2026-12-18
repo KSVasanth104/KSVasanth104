@@ -21,11 +21,11 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 - **YouTube** tab (also the video icon at the top): YouTube videos as **thumbnails**, starting with
   songs in your language. Search anything; tapping a video plays it **as audio only** in the music
   player, with related videos queued after it. No video is streamed.
-- **Shuffle everything** (top of Home): **today's hits first** (Trending and Top taking turns, in chart
-  order), then newer songs (New, 2020s, albums, genres, For you, liked), then old hits (2010s back to
-  the 80s). Only songs in your music language (songs plainly in another language are left out). Hits
-  heard in the last day, and other songs heard in the last 3 days, wait until the end. Also a car
-  autoplay choice. Shuffling a collection also puts its trending songs first.
+- **Shuffle everything** (top of Home): **only songs that were hits**: Top songs right now taking turns
+  with **Hits of every year** (each year's hits from this year back to 2000, newest year first), then
+  90s and 80s hits. Only songs in your music language. This year's hits heard in the last day, and
+  other songs heard in the last 3 days, wait until the end. Also a car autoplay choice. Shuffling a
+  collection also puts the current hits first.
 - **Search** YouTube Music songs, **Like** songs, make **playlists**, see **Recently played**.
 - Lock-screen and notification controls, car display, steering-wheel buttons; pauses when
   Bluetooth/headphones disconnect.
@@ -34,8 +34,8 @@ An Android app that is a music player, an ad-blocking YouTube browser, and a car
 - Music always streams **audio only**. In *Auto* quality it uses the **best** stream on Wi-Fi and the
   **data-saver** stream (~64 kbps, about 0.5 MB a minute) on mobile data or a weak signal. The muffled
   ~30 kbps streams YouTube also offers are never used. Overnight downloads are in the best quality.
-- **Shuffle everything** on mobile data plays songs already on the phone first within each group
-  (today's hits, newer, old), so the hits still come first.
+- **Shuffle everything** on mobile data plays songs already on the phone first within each group, so
+  the newest hits still come first. Overnight downloads fetch the hits first.
 - Songs you've played are **cached** (400 MB), so replaying them costs no data.
 - **Browser:** when you leave the app or the screen turns off during a YouTube video, it continues
   as **audio only** (about 10× less data) and switches back to the video when you return.

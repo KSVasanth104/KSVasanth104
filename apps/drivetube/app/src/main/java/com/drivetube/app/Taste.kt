@@ -190,67 +190,93 @@ object Recommender {
     }
 
     /** Trending and top songs: what people are playing right now. */
-    fun hotIds(): Set<String> = (MusicStore.tracksOf("trending") + MusicStore.tracksOf("top")).mapTo(HashSet()) { it.id }
+    fun hotIds(): Set<String> =
+        (MusicStore.tracksOf("top") + MusicStore.tracksOf(MusicStore.YEAR_HITS).take(2 * PER_YEAR)).mapTo(HashSet()) { it.id }
 
     private val OLD = listOf("2010s", "2000s", "90s", "80s")
+    private const val FIRST_HIT_YEAR = 2000
+    private const val PER_YEAR = 25
 
     /**
-     * Everything, in the order to play it: today's hits first (Trending and Top taking turns, in chart
-     * order), then newer songs (New, 2020s, albums, genres, For you, liked, downloads), then old hits
-     * (2010s back to the 80s). Only songs in the music language. [accept] filters songs (e.g. only
-     * ones not downloaded yet).
+     * The hits of every year, newest year first: each year's best-known songs, from a
+     * "<language> hit songs <year>" playlist (from this year back to 2000).
+     */
+    fun yearHits(language: String, stopped: () -> Boolean = { false }): List<Track> {
+        val now = java.time.Year.now().value
+        val out = LinkedHashMap<String, Track>()
+        for (y in now downTo FIRST_HIT_YEAR) {
+            if (stopped()) break
+            val q = (if (language.isBlank()) "" else "$language ") + "hit songs $y"
+            runCatching { YouTubeMusic.hitsOf(q, round()) }.getOrDefault(emptyList())
+                .filter { (it.duration == 0L || it.duration in 90..900) && !Taste.disliked(it.id) }
+                .take(PER_YEAR)
+                .forEach { out.putIfAbsent(it.id, it) }
+        }
+        return out.values.toList()
+    }
+
+    /**
+     * Everything, in the order to play it: see [ordered]. [accept] filters songs (e.g. only ones not
+     * downloaded yet). Overnight downloads and songs for a weak signal use this.
      */
     fun mixAll(max: Int, perCategory: Int = 60, accept: (Track) -> Boolean = { true }): List<Track> =
-        ordered(perCategory, accept).map { it.first }.take(max)
+        ordered(perCategory, accept, hitsOnly = false).map { it.first }.take(max)
 
-    /** How long before a song may come round again in a shuffle; today's hits sooner. */
+    /** How long before a song may come round again in a shuffle; this year's hits sooner. */
     private const val REPEAT_GAP = 3 * DAY
     private const val HOT_GAP = DAY
 
     /**
-     * Songs in play order with their group: 0 today's hits, 1 newer songs, 2 old hits, 3 heard lately.
-     * Songs heard lately wait until the end, oldest first, so a repeat comes days later.
+     * Songs in play order with their group:
+     *  0: hits people know: Top songs right now taking turns with the hits of every year, newest first,
+     *  1: 90s and 80s hits,
+     *  2: (unless [hitsOnly]) everything else: New, Trending, genres, For you, liked, downloads,
+     *  3: songs heard lately, which wait until the end, oldest first, so a repeat comes days later.
+     * Only songs in the music language.
      */
-    private fun ordered(perCategory: Int, accept: (Track) -> Boolean): List<Pair<Track, Int>> {
+    private fun ordered(perCategory: Int, accept: (Track) -> Boolean, hitsOnly: Boolean): List<Pair<Track, Int>> {
         val lang = Lang.chosen()
         val ok = { t: Track -> !Taste.disliked(t.id) && Lang.fits(t, lang) && accept(t) }
-        fun pick(list: List<Track>) = list.filter(ok).take(perCategory)
+        fun pick(list: List<Track>, max: Int = perCategory) = list.filter(ok).take(max)
 
-        val hot = listOf(pick(MusicStore.tracksOf("trending")), pick(MusicStore.tracksOf("top")))
-        val old = OLD.map { pick(Taste.freshOrder(MusicStore.tracksOf(it))) }
-        // Old hits wait for their turn, even when they're also liked or downloaded.
-        val oldIds = OLD.flatMapTo(HashSet()) { MusicStore.tracksOf(it).map { t -> t.id } }
-        fun pickNewer(list: List<Track>) = pick(list.filter { it.id !in oldIds })
+        val hits = listOf(pick(MusicStore.tracksOf(MusicStore.YEAR_HITS), Int.MAX_VALUE), pick(MusicStore.tracksOf("top")))
+        val older = listOf("90s", "80s").map { pick(Taste.freshOrder(MusicStore.tracksOf(it))) }
+        val groups = mutableListOf(interleave(hits, shuffleSources = false), interleave(older))
 
-        // Songs found by searches in the music language; liked / downloaded / For you songs must be
-        // one of these, or plainly in the language themselves.
-        val searched = MusicStore.collections().filter { it.smart && it.id != "foryou" }
-            .flatMapTo(HashSet()) { MusicStore.tracksOf(it.id).map { t -> t.id } }
-        val inLanguage = { t: Track -> lang == null || t.id in searched || Lang.shows(t, lang) }
-        val middle = mutableListOf<List<Track>>()
-        MusicStore.collections().filter { it.smart && it.id !in OLD && it.id != "trending" && it.id != "top" }.forEach { c ->
-            val list = MusicStore.tracksOf(c.id).let { if (c.id == "foryou") it.filter(inLanguage) else it }
-            middle += pickNewer(Taste.freshOrder(list))
+        if (!hitsOnly) {
+            // Songs found by searches in the music language; liked / downloaded / For you songs must be
+            // one of these, or plainly in the language themselves.
+            val searched = MusicStore.collections().filter { it.smart && it.id != "foryou" }
+                .flatMapTo(HashSet()) { MusicStore.tracksOf(it.id).map { t -> t.id } }
+            val inLanguage = { t: Track -> lang == null || t.id in searched || Lang.shows(t, lang) }
+            val rest = mutableListOf<List<Track>>()
+            MusicStore.collections().filter { it.smart && it.id !in setOf(MusicStore.YEAR_HITS, "top", "90s", "80s") }.forEach { c ->
+                val list = MusicStore.tracksOf(c.id).let { if (c.id == "foryou") it.filter(inLanguage) else it }
+                rest += pick(Taste.freshOrder(list))
+            }
+            rest += pick(Taste.freshOrder(MusicStore.tracksOf(MusicStore.LIKED).filter(inLanguage)))
+            rest += pick(Taste.freshOrder(MusicStore.tracksOf(MusicStore.DOWNLOADS).filter(inLanguage)))
+            groups += interleave(rest)
         }
-        middle += pickNewer(Taste.freshOrder(MusicStore.tracksOf(MusicStore.LIKED).filter(inLanguage)))
-        middle += pickNewer(Taste.freshOrder(MusicStore.tracksOf(MusicStore.DOWNLOADS).filter(inLanguage)))
 
         val seen = HashSet<String>()
         val out = mutableListOf<Pair<Track, Int>>()
-        listOf(interleave(hot, shuffleSources = false), interleave(middle), interleave(old)).forEachIndexed { group, songs ->
-            songs.forEach { if (seen.add(it.id)) out += it to group }
-        }
-        val (later, now) = out.partition { (t, group) -> Taste.playedWithin(t.id, if (group == 0) HOT_GAP else REPEAT_GAP) }
+        groups.forEachIndexed { group, songs -> songs.forEach { if (seen.add(it.id)) out += it to group } }
+        val thisYear = MusicStore.tracksOf(MusicStore.YEAR_HITS).take(PER_YEAR).mapTo(HashSet()) { it.id }
+        val (later, now) = out.partition { (t, _) -> Taste.playedWithin(t.id, if (t.id in thisYear) HOT_GAP else REPEAT_GAP) }
         return now + later.sortedBy { Taste.lastPlayed(it.first.id) }.map { it.first to 3 }
     }
 
     /**
-     * "Shuffle everything": today's hits first, then newer, then old songs (see [mixAll]). Without
-     * signal or with a weak one, songs already on the phone come first so nothing waits; on mobile
-     * data, songs on the phone come first within each group, to save data.
+     * "Shuffle everything": only songs that were hits, this year's first and then back year by year,
+     * then 90s and 80s hits (see [ordered]). Without signal or with a weak one, songs already on the
+     * phone come first so nothing waits; on mobile data, songs on the phone come first within each
+     * group, to save data.
      */
     fun shuffleAll(ctx: android.content.Context, max: Int = 400): List<Track> {
-        val mix = ordered(perCategory = 400) { true }
+        // Until the hits are loaded (first start), everything.
+        val mix = ordered(perCategory = 400, accept = { true }, hitsOnly = true)
+            .ifEmpty { ordered(perCategory = 400, accept = { true }, hitsOnly = false) }
         val onPhone = { t: Track -> MusicCache.availableOffline(t.id) }
         val list = when {
             MusicPlayer.offlineNow(ctx) || Net.isWeak(ctx) -> mix.map { it.first }.partition(onPhone).let { (a, b) -> a + b }

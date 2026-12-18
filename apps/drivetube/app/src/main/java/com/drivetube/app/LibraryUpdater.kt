@@ -65,8 +65,12 @@ object LibraryUpdater {
                 val query = c.query ?: continue
                 if (!c.smart || (only != null && c.id != only)) continue
                 try {
-                    val tracks = if (query == MusicStore.FOR_YOU_QUERY) Recommender.forYou()
-                    else Recommender.collection(MusicStore.searchText(query), c.trackIds)
+                    val tracks = when {
+                        query == MusicStore.FOR_YOU_QUERY -> Recommender.forYou()
+                        query.startsWith(MusicStore.YEAR_HITS_PREFIX) ->
+                            Recommender.yearHits(query.removePrefix(MusicStore.YEAR_HITS_PREFIX), stopped)
+                        else -> Recommender.collection(MusicStore.searchText(query), c.trackIds)
+                    }
                     if (tracks.isEmpty()) continue
                     val fresh = MusicStore.updateCollection(c.id, tracks)
                     if (fresh.isNotEmpty()) report += c.name to fresh.size
