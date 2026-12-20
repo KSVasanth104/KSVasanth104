@@ -62,7 +62,13 @@ jobs:
       - name: Build APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug -PnewpipeExtractorVersion="${NPE_VERSION}"
+          # A brand-new NewPipe Extractor can need a newer Kotlin than the app's: then build with the
+          # last release known to work, so the app still updates.
+          if ! ./gradlew --no-daemon assembleDebug -PnewpipeExtractorVersion="${NPE_VERSION}"; then
+            echo "Build with NewPipe Extractor ${NPE_VERSION} failed; using v0.27.1"
+            echo "NPE_VERSION=v0.27.1" >> "$GITHUB_ENV"
+            ./gradlew --no-daemon assembleDebug -PnewpipeExtractorVersion=v0.27.1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

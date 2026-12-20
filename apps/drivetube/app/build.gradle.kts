@@ -9,7 +9,7 @@ plugins {
 val newpipeExtractorVersion: String =
     (project.findProperty("newpipeExtractorVersion") as String?)
         ?.takeIf { it.isNotBlank() && it != "null" }
-        ?: "v0.24.8"
+        ?: "v0.27.1"
 println("Using NewPipe Extractor $newpipeExtractorVersion")
 
 android {
