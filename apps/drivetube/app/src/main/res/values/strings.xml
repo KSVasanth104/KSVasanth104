@@ -89,7 +89,7 @@
         <item>Zephyr</item>
     </string-array>
     <string-array name="steer_names">
-        <item>Jump 10 seconds (twice quickly: next song; ^ v ^: talk with Gemini)</item>
+        <item>Jump 10 seconds (twice quickly: next song; ^ v ^: Gemini; v ^ v: ask for anything)</item>
         <item>Next / previous song</item>
     </string-array>
     <string-array name="steer_values">

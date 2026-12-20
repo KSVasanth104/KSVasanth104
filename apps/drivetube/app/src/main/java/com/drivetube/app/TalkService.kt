@@ -37,6 +37,8 @@ object Talk {
     private var startedAt = 0L
     /** The music was playing when the conversation started, so it carries on afterwards. */
     @Volatile var musicWasPlaying = false
+    /** The music was playing before the steering "listen" paused it and handed over to a chat. */
+    @Volatile var musicHeldForTalk = false
 
     /** Set by the music service: pause for the conversation (true) or carry on after it (false). */
     var musicHook: ((Boolean) -> Unit)? = null
@@ -181,7 +183,8 @@ class TalkService : Service() {
 
     /** Pauses the music and other apps' sound while you talk. */
     private fun holdAudio() {
-        Talk.musicWasPlaying = false
+        Talk.musicWasPlaying = Talk.musicHeldForTalk
+        Talk.musicHeldForTalk = false
         Talk.musicHook?.invoke(true)
         PlayerBridge.pause()
         val am = getSystemService(AudioManager::class.java) ?: return

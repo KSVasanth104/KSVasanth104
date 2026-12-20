@@ -7,7 +7,8 @@ import android.os.Looper
  * The steering wheel's ^ / v buttons, read as patterns:
  *  - one press: jump 10 seconds forward / back (or the next / previous item if it can't jump),
  *  - the same button twice quickly: next / previous song or video,
- *  - ^ v ^ quickly: start Talk with Gemini (or end the chat if one is on).
+ *  - ^ v ^ quickly: start Talk with Gemini (or end the chat if one is on),
+ *  - v ^ v quickly: the phone listens and plays what you ask for (see [ListenActivity]).
  * Each press waits [WAIT_MS] to see whether more follow.
  */
 class SteerKeys(
@@ -16,10 +17,12 @@ class SteerKeys(
     private val jump: (forward: Boolean) -> Unit,
     private val skip: (forward: Boolean) -> Unit,
     private val gemini: () -> Unit,
+    private val listen: () -> Unit,
 ) {
     companion object {
         const val WAIT_MS = 600L
         private val GEMINI = listOf(true, false, true)
+        private val LISTEN = listOf(false, true, false)
         private fun arrow(forward: Boolean) = if (forward) "^" else "v"
     }
 
@@ -45,6 +48,13 @@ class SteerKeys(
                 before.forEach { single(it) }
                 log("^ v ^: Gemini")
                 gemini()
+            }
+            n >= 3 && presses.subList(n - 3, n) == LISTEN -> {
+                val before = presses.take(n - 3)
+                presses.clear()
+                before.forEach { single(it) }
+                log("v ^ v: listen")
+                listen()
             }
             n >= 2 && presses[n - 1] == presses[n - 2] -> {
                 val before = presses.take(n - 2)

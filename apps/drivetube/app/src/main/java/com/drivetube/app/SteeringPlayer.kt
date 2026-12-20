@@ -8,7 +8,8 @@ import androidx.media3.session.MediaSession
 
 /**
  * The steering wheel's ^ / v buttons (and the car screen's next / previous): see [SteerKeys].
- * One press jumps 10 seconds, twice quickly goes to the next / previous song, ^ v ^ starts Gemini.
+ * One press jumps 10 seconds, twice quickly goes to the next / previous song, ^ v ^ starts Gemini,
+ * v ^ v listens for what to play.
  * Drive Tube's own screens and notification still skip songs as usual.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -17,6 +18,7 @@ class SteeringPlayer(
     private val ownPackage: String,
     private val session: () -> MediaSession?,
     gemini: () -> Unit,
+    listen: () -> Unit,
 ) : ForwardingPlayer(player) {
 
     companion object {
@@ -32,6 +34,7 @@ class SteeringPlayer(
         },
         skip = { forward -> if (forward) nextItem() else previousItem() },
         gemini = gemini,
+        listen = listen,
     )
 
     private fun nextItem() = super.seekToNextMediaItem()

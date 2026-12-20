@@ -114,6 +114,15 @@
             android:turnScreenOn="true" />
 
         <activity
+            android:name=".ListenActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.drivetube.app.listen"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
+        <activity
             android:name=".LibraryActivity"
             android:exported="false"
             android:label="@string/library"

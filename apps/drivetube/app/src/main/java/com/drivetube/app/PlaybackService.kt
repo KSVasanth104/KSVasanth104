@@ -92,6 +92,7 @@ class PlaybackService : Service() {
             },
             skip = { forward -> if (forward) PlayerBridge.next() else PlayerBridge.previous() },
             gemini = { TalkActivity.fromSteering(this) },
+            listen = { ListenActivity.fromSteering(this) },
         )
     }
 

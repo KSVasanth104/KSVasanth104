@@ -121,7 +121,9 @@ then **Test it now**.
   speeches, debates, comedy, stories, devotional talks, cricket commentary.
 - **Steering wheel ^ / v buttons** jump **10 seconds** forward / back in whatever is playing; press twice
   quickly for the next / previous song. Press **^ v ^** quickly to **start Talk with Gemini** (again to end
-  the chat). (Settings › Car autoplay › *Steering wheel ^ / v buttons* switches
+  the chat). Press **v ^ v** quickly and **the phone listens** (its own microphone, no Google Assistant or
+  Android Auto needed): after the beep say "Tamil news", "gym playlist", "Anirudh songs", "next song",
+  or "let's talk" / a question for Gemini. (Settings › Car autoplay › *Steering wheel ^ / v buttons* switches
   back to plain next / previous song.) The volume +/− buttons stay volume: the car handles those itself
   and never passes them to the phone.
 - **DriveTube missing in Android Auto?** Android Auto hides apps that aren't from the Play Store. Turn on
