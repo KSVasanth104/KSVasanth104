@@ -65,6 +65,10 @@ class TalkActivity : AppCompatActivity() {
         /** ^ v ^ on the steering wheel: start a chat, or end the one that's on. */
         fun fromSteering(ctx: Context) {
             val app = ctx.applicationContext
+            if (Prefs.geminiOpens == "app" && !Talk.active) {
+                GeminiApp.openVoice(app)
+                return
+            }
             if (Talk.active) {
                 VoiceLog.add("^ v ^: ending the Gemini chat")
                 TalkService.stop(app)

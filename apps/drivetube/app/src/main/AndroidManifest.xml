@@ -25,6 +25,14 @@
         </intent>
         <!-- Android Auto, to open its settings from Settings › Show DriveTube in Android Auto -->
         <package android:name="com.google.android.projection.gearhead" />
+        <!-- The Gemini app, opened listening from the steering wheel (^ v ^) -->
+        <package android:name="com.google.android.apps.bard" />
+        <intent>
+            <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VOICE_ASSIST" />
+        </intent>
     </queries>
 
     <uses-feature

@@ -109,6 +109,8 @@ object Prefs {
 
     /** jump: the steering wheel's ^ / v jump 10 s (twice quickly: next song) | track: next / previous song */
     val steerButtons: String get() = sp.getString("steer_buttons", "jump") ?: "jump"
+    /** What ^ v ^ on the steering wheel opens: "app" (Google's Gemini app, listening) or "talk" (Drive Tube's chat). */
+    val geminiOpens: String get() = sp.getString("gemini_opens", "app") ?: "app"
 
     // ---- Talk with Gemini ----
     var geminiKey: String
