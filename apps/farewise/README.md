@@ -1,0 +1,31 @@
+# Farewise
+
+Compares ways to travel between two places by total out-of-pocket cost and time: driving, train, coach,
+London public transport, walking, cycling and flights. For driving it lists every charge you must pay
+yourself (Dart Charge, Blackwall/Silvertown, Congestion Charge, ULEZ, Clean Air Zones, tolls), when to pay
+and the penalty, then checks whether a detour or a different departure time is better value.
+
+## Run
+`node build.mjs` writes `dist/farewise.html`, one file that opens in any browser. Needs internet; no account.
+
+## Test
+- `node --test test/*.test.js` checks prices, hours, routes and ranking.
+- `node build.mjs && node test/ui.mock.js` drives the page with canned replies (needs Playwright).
+
+## Keep it correct
+All prices, hours, deadlines and links are in `src/charges.js`. Update `CHECKED` when you re-check them.
+Entries with `sure: false` were only confirmed by third parties, and the app says so.
+
+## What is live and what is estimated
+| | Source |
+|---|---|
+| Driving routes | Valhalla (FOSSGIS), OSRM as backup |
+| Rush-hour delay | Estimated from time of day; live with an optional free TomTom key |
+| Roadworks | London: TfL. Elsewhere: only with a TomTom key |
+| Train and coach times | Transitous timetables; **fares are estimates** |
+| London fares | TfL |
+| Flights | **Estimated** fare and time by distance, with links to live prices. Type in the real fare to re-rank |
+| Places | Photon, Nominatim as backup |
+
+The public map services are free for light, non-commercial use. Move to paid or self-hosted ones before
+sharing this widely. `src/geodata.js` holds airports (OurAirports, public domain) and outlines of London and the M6 Toll.

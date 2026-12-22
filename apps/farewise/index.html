@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Farewise</title><meta name="description" content="Compare driving, train, coach and flights by real cost and time, with every toll and charge you must pay.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1512);--ink:light-dark(#10201a,#eef4f0);--mute:light-dark(#51635b,#a5b7ae);--line:light-dark(#cfd9d3,#2d3d36);--panel:light-dark(#f2f6f3,#15221d);--green:light-dark(#00603a,#00573a);--accent:light-dark(#00603a,#6fd6a6);--yellow:#ffd200;--red:light-dark(#b3131b,#ff8d8d)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Overpass","Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0}ul{padding:0;list-style:none}a{color:var(--accent)}
+.wrap{max-width:1120px;margin:auto;padding:0 16px}
+.top{background:var(--green);color:#fff;padding:22px 0 26px}.top h1{font-size:34px;line-height:1.05;font-weight:800}.top p{margin:4px 0 16px}
+form{display:grid;gap:12px}.sign{border:3px solid #fff;border-radius:12px;padding:14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end}
+label{display:grid;gap:4px;font-weight:600;font-size:15px}.field{position:relative}
+input,select,button,.btn{font:inherit;min-height:44px;border-radius:8px}
+input:not([type=checkbox],[type=range]),select{width:100%;padding:8px 10px;border:1px solid var(--line);background:light-dark(#fff,#0c1512);color:var(--ink);font-weight:400;font-size:16px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--yellow);flex:none}input[type=range]{width:100%;accent-color:var(--yellow)}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500}
+.field ul{position:absolute;z-index:5;top:100%;left:0;right:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0004;max-height:320px;overflow:auto}
+.field li{padding:10px 12px;cursor:pointer}.field li span{color:var(--mute);font-size:14px;font-weight:400}.field li:hover,.field li[aria-selected=true]{background:var(--panel)}
+#swap{border:2px solid #fff;background:none;color:#fff;padding:0 14px;cursor:pointer;font-weight:600}
+.row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));align-items:end}
+#go{background:var(--yellow);color:#10201a;border:0;font-weight:800;font-size:18px;cursor:pointer;padding:0 22px}#go:disabled{opacity:.6}
+.top details{border-top:1px solid #ffffff55;padding-top:8px}summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px}.top details .row{padding:6px 0 10px}.top a{color:#fff}
+.hint{font-size:14px;font-weight:400}#status{min-height:26px;padding:12px 0;font-weight:600}
+.verdict{padding:4px 0 20px}.verdict h2{font-size:clamp(24px,4vw,34px);line-height:1.1;margin-bottom:6px}
+.bars{margin:16px 0 6px;display:grid;gap:8px}.bars>div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 150px;gap:10px;align-items:center;font-size:14px}.bars i{display:flex;height:18px;background:var(--panel)}.bars b{font-variant-numeric:tabular-nums}
+u,s{text-decoration:none;display:block;background:var(--accent)}s{background:light-dark(#b9c8c0,#41574d)}
+.key,.small{font-size:14px;color:var(--mute)}.key u,.key s{display:inline-block;width:12px;height:12px;margin-left:8px}.small{margin:10px 0;max-width:75ch}
+.cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+article{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;background:var(--bg)}article.best{border:3px solid var(--accent)}
+article header{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}header svg{width:34px;height:34px;fill:var(--accent);flex:none}header div{flex:1 1 180px}h3{font-size:19px;line-height:1.2}header p{color:var(--mute);font-size:14px}
+.tags{display:flex;gap:6px;flex-wrap:wrap}.tags li{background:var(--yellow);color:#10201a;font-weight:700;font-size:13px;padding:3px 9px;border-radius:5px}
+.big{display:flex;gap:28px;flex-wrap:wrap}.big b{display:block;font-size:26px;line-height:1.1;font-weight:800}.big span{font-size:14px;color:var(--mute)}
+dl div,.fees li>div{display:flex;justify-content:space-between;gap:12px}dl{border-top:1px solid var(--line);padding-top:8px;font-size:15px}dd{font-variant-numeric:tabular-nums;font-weight:600}
+.warn{background:light-dark(#fff3bf,#3a3108);padding:10px 12px;border-radius:8px}.tip{background:var(--panel);padding:10px 12px;border-radius:8px}
+.fees{display:grid;gap:10px}.fees li{border-top:1px solid var(--line);padding-top:8px}.fees p{font-size:14px;color:var(--mute)}.fees mark{background:none;color:var(--red);font-weight:600}.ban strong{color:var(--red)}.free strong{color:var(--accent)}
+h4{font-size:15px}.works ul{list-style:disc;padding-left:20px;font-size:14px}.works li{overflow-wrap:anywhere}ol{padding-left:22px;font-size:15px}
+article footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.btn{display:inline-flex;align-items:center;padding:0 14px;border:1.5px solid var(--accent);text-decoration:none;font-weight:600;font-size:15px}
+.real{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.real input{width:96px!important}
+main{padding-bottom:48px}
+@media(max-width:640px){.sign{grid-template-columns:minmax(0,1fr)}#swap{justify-self:start}.bars>div{grid-template-columns:minmax(0,1fr) auto}.bars i{grid-column:1/-1;grid-row:2}}
+</style></head><body>
+<div class="top"><div class="wrap"><h1>Farewise</h1><p>What a trip really costs, with every charge you would otherwise be fined for.</p>
+<form id="form" autocomplete="off">
+<div class="sign">
+<div class="field"><label for="from">From</label><input id="from" role="combobox" aria-expanded="false" aria-controls="fromList" aria-autocomplete="list" placeholder="Postcode, place or address"><ul id="fromList" role="listbox" hidden></ul></div>
+<button type="button" id="swap">Swap</button>
+<div class="field"><label for="to">To</label><input id="to" role="combobox" aria-expanded="false" aria-controls="toList" aria-autocomplete="list" placeholder="Anywhere in the world"><ul id="toList" role="listbox" hidden></ul></div>
+</div>
+<div class="row"><label>Leave (UK time)<input type="datetime-local" id="when"></label>
+<label class="check"><input type="checkbox" id="return">Return trip</label>
+<label id="backRow" hidden>Come back<input type="datetime-local" id="back"></label>
+<label>People<input type="number" id="people" min="1" max="9" value="1"></label>
+<button id="go">Compare</button></div>
+<label><span>Your time is worth <output id="valueOut"></output></span><input type="range" id="value" min="0" max="40" value="10"><span class="hint">Left finds the cheapest. Right finds the fastest.</span></label>
+<details><summary>Car and preferences</summary><div class="row">
+<label>Fuel<select id="fuel"><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="electric">Electric</option></select></label>
+<label><span id="mpgL">Miles per gallon</span><input type="number" id="mpg" min="1" step="0.1" value="40"></label>
+<label><span id="penceL">Pence per litre</span><input type="number" id="pence" min="1" step="0.1" value="149.4"></label>
+<label>Parking at the destination, £<input type="number" id="parking" min="0" step="0.5" value="0"></label></div>
+<label class="check"><input type="checkbox" id="clean" checked>My car meets ULEZ standards (most petrol from 2006, diesel from late 2015)</label>
+<label class="check"><input type="checkbox" id="accounts">I have TfL Auto Pay and a Dart Charge account</label>
+<label class="check"><input type="checkbox" id="bag">Add a checked bag to short flights</label>
+<label>TomTom key for live traffic and roadworks (optional)<input id="tomtom" type="text" spellcheck="false"><span class="hint">Free at <a href="https://developer.tomtom.com" target="_blank" rel="noopener">developer.tomtom.com</a>. Saved only in this browser.</span></label>
+</details></form></div></div>
+<main class="wrap"><div id="status" role="status"></div><div id="results"></div>
+<p class="small">Data: © OpenStreetMap contributors, Photon, Valhalla (FOSSGIS), OSRM, Transitous, TfL Open Data, OurAirports. Your start and destination are sent to these services to find routes.</p></main>
+<script src="src/geodata.js"></script><script src="src/charges.js"></script><script src="src/engine.js"></script><script src="src/api.js"></script><script src="src/app.js"></script>
+</body></html>
