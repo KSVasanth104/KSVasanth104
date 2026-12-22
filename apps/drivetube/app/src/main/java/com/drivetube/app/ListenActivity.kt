@@ -172,17 +172,6 @@ class ListenActivity : AppCompatActivity() {
                     VoiceCommands.handle(this, text)
                 }
             }
-            Gemini.isTalkStart(text) && Prefs.geminiOpens == "app" -> {
-                // "Let's talk": Google's Gemini app, listening. Its own audio pauses the music.
-                resumeOld()
-                GeminiApp.openVoice(app)
-            }
-            Gemini.isQuestion(text) && Prefs.geminiKey.isEmpty() -> {
-                // A question without Drive Tube's chat set up: the Gemini app (ask again there).
-                resumeOld()
-                Speech.say(app, "Opening Gemini. Please ask again.")
-                main.postDelayed({ GeminiApp.openVoice(app) }, 1_500)
-            }
             Gemini.isQuestion(text) -> {
                 // Music stays paused for the chat and comes back after it.
                 Talk.musicHeldForTalk = Talk.musicWasPlaying

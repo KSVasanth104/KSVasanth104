@@ -106,15 +106,6 @@
         app:iconSpaceReserved="false"
         app:title="Talk with Gemini">
 
-        <ListPreference
-            app:defaultValue="app"
-            app:entries="@array/gemini_opens_names"
-            app:entryValues="@array/gemini_opens_values"
-            app:iconSpaceReserved="false"
-            app:key="gemini_opens"
-            app:title="Steering wheel ^ v ^ opens"
-            app:useSimpleSummaryProvider="true" />
-
         <Preference
             app:iconSpaceReserved="false"
             app:key="talk_open"

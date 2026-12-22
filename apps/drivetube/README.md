@@ -120,9 +120,8 @@ then **Test it now**.
   news live" (a live news channel, audio only, roughly 1–2 MB a minute), podcasts, interviews,
   speeches, debates, comedy, stories, devotional talks, cricket commentary.
 - **Steering wheel ^ / v buttons** jump **10 seconds** forward / back in whatever is playing; press twice
-  quickly for the next / previous song. Press **^ v ^** quickly to open **Google's Gemini app, listening**
-  (when Gemini is the phone's assistant; say "start Live" there for a conversation), or Drive Tube's own
-  **Talk with Gemini** (Settings › Talk with Gemini › *Steering wheel ^ v ^ opens*; again to end the chat). Press **v ^ v** quickly and **the phone listens** (its own microphone, no Google Assistant or
+  quickly for the next / previous song. Press **^ v ^** quickly to **start Talk with Gemini** (again to end
+  the chat). Press **v ^ v** quickly and **the phone listens** (its own microphone, no Google Assistant or
   Android Auto needed): after the beep say "Tamil news", "gym playlist", "Anirudh songs", "next song",
   or "let's talk" / a question for Gemini. (Settings › Car autoplay › *Steering wheel ^ / v buttons* switches
   back to plain next / previous song.) The volume +/− buttons stay volume: the car handles those itself
