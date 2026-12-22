@@ -38,8 +38,15 @@ subprocess.run(["adb", "install", "-r", "Farewise.apk"], check=True, timeout=120
 adb("shell", "am", "start", "-n", "com.farewise.app/.MainActivity")
 for box, place in (("from", "Leeds"), ("to", "Manchester")):
     tap(wait(field(box), box + " box")); time.sleep(1)
-    adb("shell", "input", "text", place); time.sleep(3)
-    adb("shell", "input", "keyevent", "111"); time.sleep(1)  # Escape: closes the keyboard and suggestions
+    adb("shell", "input", "text", place)
+    hit, end = None, time.time() + 12
+    while not hit and time.time() < end:  # choose the first suggestion, as a person would
+        hit = next((n for n in nodes() if n.get("resource-id") == box + "o0"), None)
+    if hit:
+        tap(hit)
+    else:  # suggestions are down: the app looks the place up when Compare is pressed
+        print("No suggestions for", place); adb("shell", "input", "keyevent", "4")
+    time.sleep(1)
 tap(wait(field("go"), "Compare button"))
 wait(lambda n: "Best balance" in label(n) or "best balance of money" in label(n), "results")
 open("screen.png", "wb").write(adb("exec-out", "screencap", "-p"))
