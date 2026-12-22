@@ -19,12 +19,14 @@
   function fuelLabels() { const ev = $('fuel').value === 'electric'; $('mpgL').textContent = ev ? 'Miles per kWh' : 'Miles per gallon'; $('penceL').textContent = ev ? 'Pence per kWh' : 'Pence per litre'; }
   function setPlace(k, p) { place[k] = p; $(k).value = p ? p.name + (p.detail ? ', ' + p.detail.split(', ')[0] : '') : ''; $(k + 'List').hidden = true; $(k).setAttribute('aria-expanded', 'false'); save(); }
   for (const k of ['from', 'to']) {
-    const inp = $(k), list = $(k + 'List'); let timer, found = [], hot = -1, seq = 0;
+    const inp = $(k), list = $(k + 'List'); let timer, found = [], hot = -1, seq = 0, pickedAt = 0, shown = '';
+    /* Phone keyboards finish the half-typed word just after a tap on the list: put the chosen place back when they do. */
+    const pick = p => { seq++; clearTimeout(timer); found = []; inp.blur(); setPlace(k, p); shown = inp.value; pickedAt = Date.now(); };
     const draw = () => { list.innerHTML = found.map((p, i) => `<li role="option" id="${k}o${i}" aria-selected="${i === hot}" data-i="${i}"><b>${esc(p.name)}</b> <span>${esc(p.detail)}</span></li>`).join(''); list.hidden = !found.length; inp.setAttribute('aria-expanded', String(!!found.length)); hot >= 0 ? inp.setAttribute('aria-activedescendant', k + 'o' + hot) : inp.removeAttribute('aria-activedescendant'); };
-    inp.addEventListener('input', () => { place[k] = null; clearTimeout(timer); const q = inp.value.trim(), n = ++seq; if (q.length < 3) { found = []; return draw(); }
+    inp.addEventListener('input', () => { if (Date.now() - pickedAt < 700) { inp.value = shown; return; } place[k] = null; clearTimeout(timer); const q = inp.value.trim(), n = ++seq; if (q.length < 3) { found = []; return draw(); }
       timer = setTimeout(async () => { try { const r = await Api.places(q); if (n === seq) { found = r; hot = -1; draw(); if (!$('go').disabled) say(''); } } catch { if (n === seq) say('Suggestions are not loading. Type the full place or postcode and press Compare.'); } }, 350); });
-    inp.addEventListener('keydown', e => { if (list.hidden) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hot = (hot + (e.key === 'ArrowDown' ? 1 : found.length) + (hot < 0 && e.key === 'ArrowUp' ? 1 : 0)) % found.length; draw(); } else if (e.key === 'Enter' && hot >= 0) { e.preventDefault(); seq++; setPlace(k, found[hot]); } else if (e.key === 'Escape') { found = []; draw(); } });
-    list.addEventListener('pointerdown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); seq++; setPlace(k, found[li.dataset.i]); } });
+    inp.addEventListener('keydown', e => { if (list.hidden) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hot = (hot + (e.key === 'ArrowDown' ? 1 : found.length) + (hot < 0 && e.key === 'ArrowUp' ? 1 : 0)) % found.length; draw(); } else if (e.key === 'Enter' && hot >= 0) { e.preventDefault(); pick(found[hot]); } else if (e.key === 'Escape') { found = []; draw(); } });
+    list.addEventListener('pointerdown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pick(found[li.dataset.i]); } });
     inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
   }
   $('swap').onclick = () => { const { from, to } = place; setPlace('from', to); setPlace('to', from); };

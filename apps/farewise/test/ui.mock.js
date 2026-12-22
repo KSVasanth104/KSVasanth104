@@ -17,7 +17,7 @@ const PL = { bromley: ['Bromley', 51.406, .015, 'GB'], romford: ['Romford', 51.5
     return r.abort();
   });
   await p.goto('file://' + path.resolve(__dirname, '../dist/farewise.html'));
-  const go = async (to, when) => { await p.fill('#from', 'Bromley'); await p.click('#fromList li'); await p.fill('#to', to); await p.click('#toList li'); await p.fill('#when', when); await p.click('#go'); await p.waitForFunction(() => !document.getElementById('go').disabled && document.querySelector('.cards')).catch(async e => { throw new Error([to, await p.innerText('#status'), ...errs].join(' | ')); }); return p.innerText('#results'); };
+  const go = async (to, when) => { await p.fill('#from', 'Bromley'); await p.click('#fromList li'); await p.fill('#to', to); await p.click('#toList li'); await p.evaluate(() => { const i = document.getElementById('to'); i.value += "'s"; i.dispatchEvent(new Event('input', { bubbles: true })); }); assert.doesNotMatch(await p.inputValue('#to'), /'s$/, 'late keyboard text must not undo the choice'); await p.fill('#when', when); await p.click('#go'); await p.waitForFunction(() => !document.getElementById('go').disabled && document.querySelector('.cards')).catch(async e => { throw new Error([to, await p.innerText('#status'), ...errs].join(' | ')); }); return p.innerText('#results'); };
   const shot = async n => shots && p.screenshot({ path: `${shots}/${n}.png`, fullPage: true });
   let t = await go('Romford', '2027-01-12T08:00'); await shot('phone');
   assert.match(t, /Blackwall \/ Silvertown Tunnel\s+£4\.20/); assert.match(t, /avoiding Blackwall/); assert.match(t, /Dartford Crossing \(Dart Charge\)\s+£3\.50/);
