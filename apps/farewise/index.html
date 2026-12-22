@@ -3,6 +3,8 @@
 <title>Farewise</title><meta name="description" content="Compare driving, train, coach and flights by real cost and time, with every toll and charge you must pay.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1512);--ink:light-dark(#10201a,#eef4f0);--mute:light-dark(#51635b,#a5b7ae);--line:light-dark(#cfd9d3,#2d3d36);--panel:light-dark(#f2f6f3,#15221d);--green:light-dark(#00603a,#00573a);--accent:light-dark(#00603a,#6fd6a6);--yellow:#ffd200;--red:light-dark(#b3131b,#ff8d8d)}
+/* Older phones without light-dark(): light colours only */
+@supports not (color:light-dark(#000,#fff)){:root{color-scheme:light;--bg:#fff;--ink:#10201a;--mute:#51635b;--line:#cfd9d3;--panel:#f2f6f3;--green:#00603a;--accent:#00603a;--red:#b3131b}}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Overpass","Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0}ul{padding:0;list-style:none}a{color:var(--accent)}
@@ -11,7 +13,7 @@ h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0}ul{padding:0;list-style:none}a{color:var(--ac
 form{display:grid;gap:12px}.sign{border:3px solid #fff;border-radius:12px;padding:14px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end}
 label{display:grid;gap:4px;font-weight:600;font-size:15px}.field{position:relative}
 input,select,button,.btn{font:inherit;min-height:44px;border-radius:8px}
-input:not([type=checkbox],[type=range]),select{width:100%;padding:8px 10px;border:1px solid var(--line);background:light-dark(#fff,#0c1512);color:var(--ink);font-weight:400;font-size:16px}
+input:not([type=checkbox],[type=range]),select{width:100%;padding:8px 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:400;font-size:16px}
 input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--yellow);flex:none}input[type=range]{width:100%;accent-color:var(--yellow)}
 :focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:500}
@@ -24,7 +26,7 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--yell
 .hint{font-size:14px;font-weight:400}#status{min-height:26px;padding:12px 0;font-weight:600}
 .verdict{padding:4px 0 20px}.verdict h2{font-size:clamp(24px,4vw,34px);line-height:1.1;margin-bottom:6px}
 .bars{margin:16px 0 6px;display:grid;gap:8px}.bars>div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 150px;gap:10px;align-items:center;font-size:14px}.bars i{display:flex;height:18px;background:var(--panel)}.bars b{font-variant-numeric:tabular-nums}
-u,s{text-decoration:none;display:block;background:var(--accent)}s{background:light-dark(#b9c8c0,#41574d)}
+u,s{text-decoration:none;display:block;background:var(--accent)}s{background:#b9c8c0;background:light-dark(#b9c8c0,#41574d)}
 .key,.small{font-size:14px;color:var(--mute)}.key u,.key s{display:inline-block;width:12px;height:12px;margin-left:8px}.small{margin:10px 0;max-width:75ch}
 .cards{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
 article{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:12px;background:var(--bg)}article.best{border:3px solid var(--accent)}
@@ -32,7 +34,7 @@ article header{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}heade
 .tags{display:flex;gap:6px;flex-wrap:wrap}.tags li{background:var(--yellow);color:#10201a;font-weight:700;font-size:13px;padding:3px 9px;border-radius:5px}
 .big{display:flex;gap:28px;flex-wrap:wrap}.big b{display:block;font-size:26px;line-height:1.1;font-weight:800}.big span{font-size:14px;color:var(--mute)}
 dl div,.fees li>div{display:flex;justify-content:space-between;gap:12px}dl{border-top:1px solid var(--line);padding-top:8px;font-size:15px}dd{font-variant-numeric:tabular-nums;font-weight:600}
-.warn{background:light-dark(#fff3bf,#3a3108);padding:10px 12px;border-radius:8px}.tip{background:var(--panel);padding:10px 12px;border-radius:8px}
+.warn{background:#fff3bf;background:light-dark(#fff3bf,#3a3108);padding:10px 12px;border-radius:8px}.tip{background:var(--panel);padding:10px 12px;border-radius:8px}
 .fees{display:grid;gap:10px}.fees li{border-top:1px solid var(--line);padding-top:8px}.fees p{font-size:14px;color:var(--mute)}.fees mark{background:none;color:var(--red);font-weight:600}.ban strong{color:var(--red)}.free strong{color:var(--accent)}
 h4{font-size:15px}.works ul{list-style:disc;padding-left:20px;font-size:14px}.works li{overflow-wrap:anywhere}ol{padding-left:22px;font-size:15px}
 article footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.btn{display:inline-flex;align-items:center;padding:0 14px;border:1.5px solid var(--accent);text-decoration:none;font-weight:600;font-size:15px}

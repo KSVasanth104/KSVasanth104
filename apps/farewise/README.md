@@ -8,6 +8,12 @@ and the penalty, then checks whether a detour or a different departure time is b
 ## Run
 `node build.mjs` writes `dist/farewise.html`, one file that opens in any browser. Needs internet; no account.
 
+## Android app
+`android/` packs the same page into an installable app (Android 8 or later). It asks for internet access only.
+GitHub builds it on every change. Once this is on the default branch, the newest build is always at
+<https://github.com/KSVasanth104/KSVasanth104/releases/download/farewise-latest/Farewise.apk>.
+Builds from other branches have a different signing key, so uninstall those before installing from the link.
+
 ## Test
 - `node --test test/*.test.js` checks prices, hours, routes and ranking.
 - `node build.mjs && node test/ui.mock.js` drives the page with canned replies (needs Playwright).
