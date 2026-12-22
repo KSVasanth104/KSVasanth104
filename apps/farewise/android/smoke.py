@@ -15,9 +15,30 @@ def nodes():
 def label(n):
     return n.get("text") or n.get("content-desc") or ""
 
+class PlayRestarted(Exception):
+    pass
+
+def play_kills():
+    """Times Android closed Farewise only because Google Play Services restarted, as it does while a new emulator settles."""
+    return len(re.findall(r"am_kill\s*:.*com\.farewise\.app,.*in dying proc com\.google\.android\.gms", adb("logcat", "-d", "-b", "events").decode(errors="replace")))
+
+def step(do):
+    """Runs a step from its beginning, and again only if Google Play Services closed the app meanwhile."""
+    global seen
+    for _ in range(4):
+        seen = play_kills()
+        try:
+            return do()
+        except PlayRestarted:
+            print("Google Play Services restarted and Android closed the app: repeating this step")
+            time.sleep(5)
+    sys.exit("FAILED: Google Play Services kept restarting")
+
 def wait(test, what, secs=90):
     end = time.time() + secs
     while time.time() < end:
+        if play_kills() > seen:
+            raise PlayRestarted
         for n in nodes():
             if test(n):
                 return n
@@ -41,40 +62,48 @@ def field(i):
     return lambda n: n.get("resource-id") == i
 
 subprocess.run(["adb", "install", "-r", "Farewise.apk"], check=True, timeout=120)
-adb("shell", "pm", "grant", "com.farewise.app", "android.permission.POST_NOTIFICATIONS")
-adb("shell", "am", "start", "-n", "com.farewise.app/.MainActivity")
-for box, place in (("from", "Leeds"), ("to", "Manchester")):
-    tap(wait(field(box), box + " box")); time.sleep(1)
-    adb("shell", "input", "text", place)
-    hit, end = None, time.time() + 12
-    while not hit and time.time() < end:  # choose the first suggestion, as a person would
-        hit = next((n for n in nodes() if n.get("resource-id") == box + "o0"), None)
-    if hit:
-        tap(hit)
-    else:  # suggestions are down: the app looks the place up when Compare is pressed
-        print("No suggestions for", place); adb("shell", "input", "keyevent", "4")
-    time.sleep(1)
-tap(wait(field("go"), "Compare button"))
-wait(lambda n: "Best balance" in label(n) or "best balance of money" in label(n), "results")
-pump = wait(lambda n: "Uses about" in label(n), "fuel line", 40)
-time.sleep(5)
-print("Fuel:", [label(n) for n in nodes() if re.search(r"Uses about|Cheapest nearby|miles away", label(n))][:4])
-open("screen.png", "wb").write(adb("exec-out", "screencap", "-p"))
-print("Results:", [label(n) for n in nodes() if label(n)][:40])
-print("App opened, searched and showed results")
 
-wait(lambda n: label(n).startswith("Start: Leeds"), "the start pin on the map", 40)
-wait(lambda n: label(n).startswith("Destination: Manchester"), "the destination pin on the map", 20)
-print("Map shows its pins")
+def search():
+    adb("shell", "am", "force-stop", "com.farewise.app"); adb("shell", "pm", "clear", "com.farewise.app"); time.sleep(3)
+    adb("shell", "pm", "grant", "com.farewise.app", "android.permission.POST_NOTIFICATIONS")
+    adb("shell", "am", "start", "-n", "com.farewise.app/.MainActivity")
+    for box, place in (("from", "Leeds"), ("to", "Manchester")):
+        tap(wait(field(box), box + " box")); time.sleep(1)
+        adb("shell", "input", "text", place)
+        hit, end = None, time.time() + 12
+        while not hit and time.time() < end:  # choose the first suggestion, as a person would
+            hit = next((n for n in nodes() if n.get("resource-id") == box + "o0"), None)
+        if hit:
+            tap(hit)
+        else:  # suggestions are down: the app looks the place up when Compare is pressed
+            print("No suggestions for", place); adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+    tap(wait(field("go"), "Compare button"))
+    wait(lambda n: "Best balance" in label(n) or "best balance of money" in label(n), "results")
+    pump = wait(lambda n: "Uses about" in label(n), "fuel line", 40)
+    time.sleep(5)
+    print("Fuel:", [label(n) for n in nodes() if re.search(r"Uses about|Cheapest nearby|miles away", label(n))][:4])
+    open("screen.png", "wb").write(adb("exec-out", "screencap", "-p"))
+    print("Results:", [label(n) for n in nodes() if label(n)][:40])
+    print("App opened, searched and showed results")
+
+    wait(lambda n: label(n).startswith("Start: Leeds"), "the start pin on the map", 40)
+    wait(lambda n: label(n).startswith("Destination: Manchester"), "the destination pin on the map", 20)
+    print("Map shows its pins")
+
+step(search)
 
 # The same app, but looking at a pretend newer release
 subprocess.run(["adb", "install", "-r", "FarewiseUpdateTest.apk"], check=True, timeout=120)
-for n in range(5):  # five first launches in a row
+def launch():
     adb("shell", "am", "force-stop", "com.farewise.app"); adb("shell", "pm", "clear", "com.farewise.app")
-    time.sleep(3)  # let Android finish closing it, or it can close the new launch too
+    time.sleep(3)  # let Android finish closing it
     adb("shell", "pm", "grant", "com.farewise.app", "android.permission.POST_NOTIFICATIONS")
     adb("shell", "am", "start", "-W", "-n", "com.farewise.app/.MainActivity")
-    wait(lambda n: "new version of Farewise is ready" in label(n), f"the update bar, launch {n + 1}", 40)
+    wait(lambda n: "new version of Farewise is ready" in label(n), "the update bar", 40)
+
+for _ in range(5):  # five first launches in a row
+    step(launch)
 if crashes():
     sys.exit("FAILED: the app crashed\n" + crashes())
 print("Five fresh launches, no crashes")
