@@ -57,15 +57,18 @@ main{padding-bottom:48px}
 <label><span>Your time is worth <output id="valueOut"></output></span><input type="range" id="value" min="0" max="40" value="10"><span class="hint">Left finds the cheapest. Right finds the fastest.</span></label>
 <details><summary>Car and preferences</summary><div class="row">
 <label>Fuel<select id="fuel"><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="electric">Electric</option></select></label>
-<label><span id="mpgL">Miles per gallon</span><input type="number" id="mpg" min="1" step="0.1" value="40"></label>
+<label id="rangeRow">Miles on a full tank<input type="number" id="range" min="1" step="1" value="390"></label>
+<label id="tankRow">Tank size, litres<input type="number" id="tank" min="1" step="0.5" value="50"></label>
+<label><span id="mpgL">Miles per gallon</span><input type="number" id="mpg" min="1" step="0.1" value="35.5"></label>
 <label><span id="penceL">Pence per litre</span><input type="number" id="pence" min="1" step="0.1" value="149.4"></label>
 <label>Parking at the destination, £<input type="number" id="parking" min="0" step="0.5" value="0"></label></div>
+<label class="check" id="liveRow"><input type="checkbox" id="livefuel" checked>Use live pump prices near where I set off</label>
 <label class="check"><input type="checkbox" id="clean" checked>My car meets ULEZ standards (most petrol from 2006, diesel from late 2015)</label>
 <label class="check"><input type="checkbox" id="accounts">I have TfL Auto Pay and a Dart Charge account</label>
 <label class="check"><input type="checkbox" id="bag">Add a checked bag to short flights</label>
 <label>TomTom key for live traffic and roadworks (optional)<input id="tomtom" type="text" spellcheck="false"><span class="hint">Free at <a href="https://developer.tomtom.com" target="_blank" rel="noopener">developer.tomtom.com</a>. Saved only in this browser.</span></label>
 </details></form></div></div>
 <main class="wrap"><div id="status" role="status"></div><div id="results"></div>
-<p class="small">Data: © OpenStreetMap contributors, Photon, Valhalla (FOSSGIS), OSRM, Transitous, TfL Open Data, OurAirports. Your start and destination are sent to these services to find routes.</p></main>
-<script src="src/geodata.js"></script><script src="src/charges.js"></script><script src="src/engine.js"></script><script src="src/api.js"></script><script src="src/app.js"></script>
+<p class="small">Data: © OpenStreetMap contributors, Photon, Valhalla (FOSSGIS), OSRM, Transitous, TfL Open Data, OurAirports. Pump prices: Fuel Finder, contains public sector information licensed under the Open Government Licence v3.0. Your start and destination are sent to these services to find routes.</p></main>
+<script src="src/geodata.js"></script><script src="src/charges.js"></script><script src="src/engine.js"></script><script src="src/fuel.js"></script><script src="src/api.js"></script><script src="src/app.js"></script>
 </body></html>

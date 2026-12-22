@@ -8,15 +8,15 @@
   const nowUK = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
   /* UK wall-clock time to the real instant, for timetable and traffic services */
   const instant = t => { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', hourCycle: 'h23' }).format(t); return new Date(+t - ((+p - t.getUTCHours() + 24) % 24) * 3600e3); };
-  const FIELDS = ['fuel', 'mpg', 'pence', 'clean', 'accounts', 'people', 'bag', 'parking', 'value', 'tomtom'];
-  const PENCE = { petrol: 149.4, diesel: 183, electric: 27 }, EFF = { petrol: 40, diesel: 50, electric: 3.5 };
+  const FIELDS = ['fuel', 'range', 'tank', 'mpg', 'pence', 'livefuel', 'clean', 'accounts', 'people', 'bag', 'parking', 'value', 'tomtom'];
+  const PENCE = { petrol: 149.4, diesel: 183, electric: 27 }, EFF = { petrol: 35.5, diesel: 50, electric: 3.5 };
   const place = { from: null, to: null };
   let trip = null, run = 0;
 
   /* ---- form ---- */
   const val = e => e.type === 'checkbox' ? e.checked : e.value;
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ f: Object.fromEntries(FIELDS.map(i => [i, val($(i))])), place })); } catch {} }
-  function fuelLabels() { const ev = $('fuel').value === 'electric'; $('mpgL').textContent = ev ? 'Miles per kWh' : 'Miles per gallon'; $('penceL').textContent = ev ? 'Pence per kWh' : 'Pence per litre'; }
+  function fuelLabels() { const ev = $('fuel').value === 'electric'; for (const i of ['rangeRow', 'tankRow', 'liveRow']) $(i).hidden = ev; $('pence').disabled = !ev && $('livefuel').checked; $('mpgL').textContent = ev ? 'Miles per kWh' : 'Miles per gallon'; $('penceL').textContent = ev ? 'Pence per kWh' : $('livefuel').checked ? 'Pence per litre (live)' : 'Pence per litre'; }
   function setPlace(k, p) { place[k] = p; $(k).value = p ? p.name + (p.detail ? ', ' + p.detail.split(', ')[0] : '') : ''; $(k + 'List').hidden = true; $(k).setAttribute('aria-expanded', 'false'); save(); }
   for (const k of ['from', 'to']) {
     const inp = $(k), list = $(k + 'List'); let timer, found = [], hot = -1, seq = 0, pickedAt = 0, shown = '';
@@ -30,13 +30,18 @@
     inp.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
   }
   $('swap').onclick = () => { const { from, to } = place; setPlace('from', to); setPlace('to', from); };
-  $('fuel').onchange = () => { const f = $('fuel').value; $('pence').value = PENCE[f]; $('mpg').value = EFF[f]; fuelLabels(); };
+  $('fuel').onchange = () => { const f = $('fuel').value; $('pence').value = PENCE[f]; $('mpg').value = EFF[f]; if (f !== 'electric') tankMpg(); fuelLabels(); };
+  function tankMpg() { const r = +$('range').value, t = +$('tank').value; if (r > 0 && t > 0) $('mpg').value = Fuel.mpg(r, t); }
+  $('range').oninput = $('tank').oninput = tankMpg;
+  $('mpg').oninput = () => { $('range').value = ''; }; // a typed mpg wins over the tank figures
+  $('livefuel').onchange = fuelLabels;
   $('return').onchange = () => { $('backRow').hidden = !$('return').checked; if (!$('back').value) $('back').value = $('when').value.slice(0, 11) + '18:00'; };
   $('value').oninput = () => { $('valueOut').textContent = '£' + $('value').value + ' an hour'; if (trip) render(); };
   $('form').addEventListener('change', save);
-  const opts = () => ({ ev: $('fuel').value === 'electric', mpg: +$('mpg').value || 40, miPerKwh: +$('mpg').value || 3.5, fuelPence: +$('pence').value || 0, elecPence: +$('pence').value || 0,
+  const opts = () => ({ ev: $('fuel').value === 'electric', mpg: +$('mpg').value || 40, miPerKwh: +$('mpg').value || 3.5, fuelPence: (liveFuel() || {}).pence || +$('pence').value || 0, elecPence: +$('pence').value || 0,
     dirty: !$('clean').checked, accounts: $('accounts').checked, people: Math.max(1, +$('people').value || 1), bag: $('bag').checked, parking: Math.max(0, +$('parking').value || 0),
     timeValue: +$('value').value, back: $('return').checked && $('back').value ? Engine.wall($('back').value) : null });
+  const liveFuel = () => trip && trip.pump && $('livefuel').checked && trip.pump.fuel === $('fuel').value ? trip.pump : null;
   const say = s => { $('status').textContent = s; };
 
   /* ---- search ---- */
@@ -53,11 +58,16 @@
     trip = { a: place.from, b: place.to, start, routes: [], other: [], works: [], failed: [] };
     const T = trip, live = () => me === run, step = () => { if (live()) { render(); say('Still checking more ways to travel…'); } };
     say('Checking roads, timetables and charges…');
-    try { await Promise.all([drive(T, live, step), ground(T, start, step), air(T)]); if (live()) { render(); say(''); } }
+    try { await Promise.all([drive(T, live, step), ground(T, start, step), air(T), pump(T, live)]); if (live()) { render(); say(''); } }
     catch (err) { console.error(err); if (live()) say('Something went wrong with that search. Try again.'); }
     finally { if (live()) $('go').disabled = false; }
   });
 
+  async function pump(T, live) {
+    const fuel = $('fuel').value; if (fuel === 'electric' || !$('livefuel').checked || T.a.cc !== 'GB' && T.a.cc !== '') return;
+    const p = await Fuel.price(T.a.at, fuel); if (!live()) return;
+    if (p) { T.pump = { ...p, fuel }; $('pence').value = p.pence; save(); } else T.failed.push('live pump prices (using your last known price)');
+  }
   const tryIt = async (T, what, f) => { try { return await f(); } catch (e) { console.warn(what, e); if (what && !T.failed.includes(what)) T.failed.push(what); return null; } };
   const sameRoute = (r, s) => Math.abs(r.km - s.km) < Math.max(0.5, s.km * 0.01) && Math.abs(r.sec - s.sec) < Math.max(60, s.sec * 0.03) && r.hits.map(h => h.c.id).join() === s.hits.map(h => h.c.id).join();
   async function drive(T, live, step) {
@@ -70,13 +80,13 @@
     if (!live()) return; step();
     /* For each charge on the best route, ask for a route that dodges it. Not possible when you start or end inside the zone. */
     const first = T.routes[0];
-    if (first && !hasLive) {
+    if (first) {
       const ids = new Set(first.hits.filter(h => h.c.id !== 'ulez' && !h.c.estimate && !h.startsIn && !h.endsIn && (!h.c.dirtyOnly || !$('clean').checked)).map(h => h.c.id));
       for (const id of [...ids].slice(0, 3)) {
         const avoid = []; let r = first;
         for (let i = 0; i < 3 && r; i++) { // block where the route meets the charge, up to three times (e.g. Blackwall, then Silvertown)
           const h = r.hits.find(h => h.c.id === id); if (!h) break; avoid.push(h.at);
-          const res = await tryIt(T, '', () => Api.valhalla(a, b, avoid)); r = res && res[0];
+          const res = await tryIt(T, '', () => hasLive ? Api.tomtom(a, b, instant(T.start), key, avoid) : Api.valhalla(a, b, avoid)); r = res && res[0];
         }
         if (r && r !== first && !r.hits.some(h => h.c.id === id)) { r.avoids = first.hits.find(h => h.c.id === id).c.name; add([r]); }
         if (!live()) return;
@@ -131,6 +141,16 @@
   }
 
   const ICON = { Drive: 'M3 13l2-6h14l2 6v5h-3v-2H6v2H3zM6 12h12l-1-3H7z', Fly: 'M22 13l-8-3V4a2 2 0 0 0-4 0v6l-8 3v2l8-1v4l-2 2v1l4-1 4 1v-1l-2-2v-4l8 1z', Train: 'M6 3h12v13l-2 2 2 3h-2l-2-3h-4l-2 3H6l2-3-2-2zM8 6v5h8V6zM8 13h2v2H8zM14 13h2v2h-2z', 'Coach or bus': 'M4 4h16v13h-2v3h-3v-3H9v3H6v-3H4zM6 7v5h12V7z', 'Public transport': 'M6 3h12v13l-2 2 2 3h-2l-2-3h-4l-2 3H6l2-3-2-2zM8 6v5h8V6z', Walk: 'M12 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM9 8h5l3 5-2 1-2-3v4l3 7h-2l-4-6-2 6H6l3-8z', Cycle: 'M6 12a5 5 0 1 0 .1 0zM18 12a5 5 0 1 0 .1 0zM9 6h4l4 8-2 1-3-6-3 5 4 2v5h-2v-4l-5-3z' };
+  function fuelLine(x, T, o) {
+    const p = liveFuel(), litres = x.route.km / 1.609344 / o.mpg * 4.54609 * (o.back ? 2 : 1), kind = $('fuel').value, tank = +$('tank').value || 0;
+    if (o.ev) return '';
+    const share = tank ? litres / tank : 0, use = `Uses about ${litres.toFixed(1)} litres at ${o.fuelPence.toFixed(1)}p, on ${o.mpg} mpg${share ? share < 1 ? ` (${Math.max(1, Math.round(share * 100))}% of a full tank)` : ` (${share.toFixed(1)} full tanks)` : ''}.`;
+    if (!p) return `<p class="small">${use}</p>`;
+    if (p.average) return `<p class="small">${use} That is the UK average ${kind} price on ${esc(p.day)}.</p>`;
+    const save = (p.pence - p.best.pence) / 100 * (tank || 40), old = Date.now() - p.t > 6 * 3600e3;
+    return `<p class="small">${use} That is the usual ${kind} price at ${p.count} station${p.count > 1 ? 's' : ''} within ${Math.round(p.km / 1.609)} miles of your start${old ? ', from an earlier check' : ', as last reported by them'}.
+      ${save >= 1 ? `<b>Cheapest nearby: ${esc(p.best.name)}, ${esc(p.best.postcode)}, ${p.best.pence.toFixed(1)}p</b>, ${(p.best.km / 1.609).toFixed(1)} miles away. Filling up there saves about ${gbp(save)} a tank.` : ''}</p>`;
+  }
   function feeRow(f) {
     const due = f.ban ? '' : f.cost ? `Pay ${esc(f.pay)}.` : '';
     return `<li class="${f.ban ? 'ban' : f.cost ? 'owed' : 'free'}"><div><b>${esc(f.name)}</b><strong>${f.ban ? 'Not allowed' : f.cost ? gbp(f.cost) : 'Free'}</strong></div>
@@ -158,6 +178,7 @@
       <div><h3>${esc(x.title)}</h3><p>${esc(facts)}</p></div>${x.tags.length ? `<ul class="tags">${x.tags.map(y => `<li>${y}</li>`).join('')}</ul>` : ''}</header>
       <div class="big"><div><b>${x.estimate ? 'about ' : ''}${gbp(x.cost)}</b><span>${o.people > 1 ? 'for everyone' : 'total'}${o.back ? ', return' : ''}</span></div><div><b>${dur(x.sec)}</b><span>${r && !r.live ? 'typical traffic' : f ? 'door to door' : x.approxTime ? 'rough time' : 'timetable'}${o.back ? ', both ways' : ''}</span></div></div>
       ${x.parts.length ? `<dl>${x.parts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${gbp(v)}</dd></div>`).join('')}</dl>` : ''}
+      ${r ? fuelLine(x, T, o) : ''}
       ${owed.length ? `<p class="warn"><b>${owed.length > 1 ? owed.length + ' charges' : 'One charge'} you must pay yourself.</b> Nobody stops you to collect ${owed.length > 1 ? 'them' : 'it'}.</p>` : ''}
       ${fees.length ? `<ul class="fees">${fees.map(feeRow).join('')}</ul>` : ''}
       ${f && f.drop ? `<ul class="fees"><li class="owed"><div><b>${esc(f.from.name)} drop-off, if someone drives you</b><strong>${gbp(f.drop[0])}</strong></div><p>${f.drop[1] ? `For up to ${f.drop[1]} minutes. ` : ''}${f.dropMidnight ? 'Pay online by midnight the next day. <mark>Penalty: up to £100.</mark>' : 'Not in the total above.'} Confirm with the airport.</p></li></ul>` : ''}
@@ -188,5 +209,5 @@
   /* ---- start ---- */
   $('when').value = nowUK();
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s) { FIELDS.forEach(i => { const e = $(i); if (s.f[i] !== undefined) e.type === 'checkbox' ? e.checked = s.f[i] : e.value = s.f[i]; }); for (const k of ['from', 'to']) if (s.place[k]) setPlace(k, s.place[k]); } } catch {}
-  fuelLabels(); $('valueOut').textContent = '£' + $('value').value + ' an hour';
+  if ($('fuel').value !== 'electric') tankMpg(); fuelLabels(); $('valueOut').textContent = '£' + $('value').value + ' an hour';
 }

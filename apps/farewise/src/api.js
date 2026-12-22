@@ -1,8 +1,8 @@
 /* Free public services, called straight from the browser. Each one can fail without breaking the rest. */
 var Api = (() => {
-  async function get(url, ms = 20000) {
+  async function get(url, ms = 20000, body) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
-    try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    try { const r = await fetch(url, { signal: c.signal, ...(body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
     finally { clearTimeout(t); }
   }
   /* Places: Photon (OpenStreetMap) */
@@ -61,9 +61,11 @@ var Api = (() => {
     });
   }
   /* Optional: live traffic, roadworks and closures with a free TomTom key */
-  async function tomtom(a, b, start, key) {
+  async function tomtom(a, b, start, key, avoid = []) {
+    const corner = ([longitude, latitude]) => ({ latitude, longitude });
+    const body = avoid.length ? { avoidAreas: { rectangles: avoid.map(p => { const q = Engine.block(p); return { southWestCorner: corner(q[0]), northEastCorner: corner(q[2]) }; }) } } : undefined;
     const at = start - Date.now() > 6e5 ? '&departAt=' + encodeURIComponent(new Date(start).toISOString()) : '';
-    const j = await get(`https://api.tomtom.com/routing/1/calculateRoute/${a.join(',')}:${b.join(',')}/json?key=${encodeURIComponent(key)}&traffic=true&maxAlternatives=2&sectionType=traffic&computeTravelTimeFor=all${at}`, 25000);
+    const j = await get(`https://api.tomtom.com/routing/1/calculateRoute/${a.join(',')}:${b.join(',')}/json?key=${encodeURIComponent(key)}&traffic=true&maxAlternatives=${avoid.length ? 0 : 2}&sectionType=traffic&computeTravelTimeFor=all${at}`, 25000, body);
     return j.routes.map(r => {
       const line = r.legs.flatMap(l => l.points.map(p => [p.latitude, p.longitude])), s = r.summary;
       const jams = (r.sections || []).filter(x => x.sectionType === 'TRAFFIC' && (x.delayInSeconds > 60 || /ROAD_(WORK|CLOSURE)/.test(x.simpleCategory)))

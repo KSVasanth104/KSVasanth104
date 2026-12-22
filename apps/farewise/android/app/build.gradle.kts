@@ -9,8 +9,8 @@ android {
         targetSdk = 35
         // Cloud builds number themselves, so each one installs over the last.
         val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100)
-        versionCode = build ?: 1
-        versionName = if (build != null) "1.0 (build $build)" else "1.0 (local)"
+        versionCode = build ?: 2
+        versionName = if (build != null) "1.1 (build $build)" else "1.1 (local)"
     }
     // The cloud build keeps its key in GitHub's build cache, never in this public repository.
     val key = rootProject.file("signing/farewise.jks")

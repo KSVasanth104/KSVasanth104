@@ -27,6 +27,7 @@ Entries with `sure: false` were only confirmed by third parties, and the app say
 |---|---|
 | Driving routes | Valhalla (FOSSGIS), OSRM as backup |
 | Rush-hour delay | Estimated from time of day; live with an optional free TomTom key |
+| Petrol and diesel | Live prices reported by about 8,000 UK stations (Fuel Finder, through the hourly `matthewgall/fuelfinder-archive`), middle price near the start. UK daily average as backup |
 | Roadworks | London: TfL. Elsewhere: only with a TomTom key |
 | Train and coach times | Transitous timetables; **fares are estimates** |
 | London fares | TfL |
