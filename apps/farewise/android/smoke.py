@@ -24,8 +24,14 @@ def wait(test, what, secs=90):
         time.sleep(1)
     adb("shell", "screencap", "/sdcard/s.png"); open("screen.png", "wb").write(adb("exec-out", "cat", "/sdcard/s.png"))
     print("On screen:", [label(n) for n in nodes() if label(n)][:60])
+    print("Crashes:", crashes() or "none")
+    print("App start and stop:", *re.findall(r".*(?:am_proc_start|am_proc_died|am_kill|wm_create_activity|wm_finish_activity|wm_destroy_activity).*farewise.*", adb("logcat", "-d", "-b", "events").decode(errors="replace"))[-12:], sep="\n  ")
     print(adb("logcat", "-d", "-t", "150", "chromium:V", "AndroidRuntime:E", "*:S").decode(errors="replace"))
     sys.exit("FAILED waiting for " + what)
+
+def crashes():
+    log = adb("logcat", "-d", "-b", "crash").decode(errors="replace")
+    return log[-3000:] if "com.farewise.app" in log else ""
 
 def tap(n):
     a, b, c, d = map(int, re.findall(r"\d+", n["bounds"]))
@@ -63,9 +69,15 @@ print("Map shows its pins")
 
 # The same app, but looking at a pretend newer release
 subprocess.run(["adb", "install", "-r", "FarewiseUpdateTest.apk"], check=True, timeout=120)
-adb("shell", "pm", "clear", "com.farewise.app"); adb("shell", "pm", "grant", "com.farewise.app", "android.permission.POST_NOTIFICATIONS")
-adb("shell", "am", "start", "-n", "com.farewise.app/.MainActivity")
-wait(lambda n: "new version of Farewise is ready" in label(n), "the update bar", 60)
+for n in range(5):  # five first launches in a row
+    adb("shell", "am", "force-stop", "com.farewise.app"); adb("shell", "pm", "clear", "com.farewise.app")
+    time.sleep(3)  # let Android finish closing it, or it can close the new launch too
+    adb("shell", "pm", "grant", "com.farewise.app", "android.permission.POST_NOTIFICATIONS")
+    adb("shell", "am", "start", "-W", "-n", "com.farewise.app/.MainActivity")
+    wait(lambda n: "new version of Farewise is ready" in label(n), f"the update bar, launch {n + 1}", 40)
+if crashes():
+    sys.exit("FAILED: the app crashed\n" + crashes())
+print("Five fresh launches, no crashes")
 if b"Farewise update available" not in adb("shell", "dumpsys", "notification", "--noredact"):
     sys.exit("FAILED: no update notification")
 if b"com.farewise.app/.UpdateJob" not in adb("shell", "dumpsys", "jobscheduler"):
