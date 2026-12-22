@@ -54,11 +54,11 @@
     if (Engine.km(place.from.at, place.to.at) < 0.1) return say('The start and destination are the same place.');
     const start = Engine.wall($('when').value || nowUK()), o = opts();
     if (o.back && o.back <= start) return say('The return has to be after you set off.');
-    $('go').disabled = true; $('results').innerHTML = '';
+    $('go').disabled = true; $('results').innerHTML = ''; RouteMap.clear(); for (const k in openMaps) delete openMaps[k];
     trip = { a: place.from, b: place.to, start, routes: [], other: [], works: [], failed: [] };
     const T = trip, live = () => me === run, step = () => { if (live()) { render(); say('Still checking more ways to travel…'); } };
     say('Checking roads, timetables and charges…');
-    try { await Promise.all([drive(T, live, step), ground(T, start, step), air(T), pump(T, live)]); if (live()) { render(); say(''); } }
+    try { await Promise.all([drive(T, live, step), ground(T, start, step), air(T), pump(T, live)]); if (live()) { $('go').disabled = false; render(); say(''); } }
     catch (err) { console.error(err); if (live()) say('Something went wrong with that search. Try again.'); }
     finally { if (live()) $('go').disabled = false; }
   });
@@ -101,7 +101,7 @@
     if (d > 2500) return;
     if (local) {
       const js = await tryIt(T, 'London public transport', () => Api.tflJourney(a, b, start));
-      (js || []).slice(0, 3).forEach(j => T.other.push({ kind: 'Public transport', title: [...new Set(j.legs.map(l => l.mode).filter(m => m !== 'walking'))].join(' + ').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()) || 'Walk', each: j.fare ?? Engine.transitFare({ legs: j.legs.map(l => ({ mode: l.mode === 'bus' ? 'BUS' : l.mode === 'walking' ? 'WALK' : 'SUBWAY' })) }, d), estimate: j.fare === null, sec: j.sec, legs: j.legs.map(l => l.text), depart: j.start && j.start.slice(11, 16), arrive: j.end && j.end.slice(11, 16), timetable: true }));
+      (js || []).slice(0, 3).forEach(j => T.other.push({ kind: 'Public transport', title: [...new Set(j.legs.map(l => l.mode).filter(m => m !== 'walking'))].join(' + ').replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()) || 'Walk', each: j.fare ?? Engine.transitFare({ legs: j.legs.map(l => ({ mode: l.mode === 'bus' ? 'BUS' : l.mode === 'walking' ? 'WALK' : 'SUBWAY' })) }, d), estimate: j.fare === null, sec: j.sec, legs: j.legs, depart: j.start && j.start.slice(11, 16), arrive: j.end && j.end.slice(11, 16), timetable: true }));
       if (js && js.length) return step();
     }
     const est = Engine.estimateTransit(a, b), at = instant(start);
@@ -111,7 +111,7 @@
       const modes = [...new Set(i.legs.map(l => l.mode).filter(m => m !== 'WALK'))]; if (!modes.length || modes.includes('AIRPLANE')) continue;
       const k = i.start + i.end; if (seen.has(k)) continue; seen.add(k);
       const rail = modes.some(m => !/^(BUS|COACH|FERRY|ODM|FLEX|CAR|BIKE|RENTAL)/.test(m));
-      T.other.push({ kind: rail ? 'Train' : 'Coach or bus', title: rail ? 'Train' : modes.includes('COACH') ? 'Coach' : 'Bus', each: Engine.transitFare(i, d), estimate: true, sec: (new Date(i.end) - new Date(i.start)) / 1000, legs: i.legs.map(l => l.text), depart: hm(i.start), arrive: hm(i.end), changes: i.changes, timetable: true, links: links(rail, gb) });
+      T.other.push({ kind: rail ? 'Train' : 'Coach or bus', title: rail ? 'Train' : modes.includes('COACH') ? 'Coach' : 'Bus', each: Engine.transitFare(i, d), estimate: true, sec: (new Date(i.end) - new Date(i.start)) / 1000, legs: i.legs, depart: hm(i.start), arrive: hm(i.end), changes: i.changes, timetable: true, links: links(rail, gb) });
     }
     if (!seen.size && d > 5 && T.a.cc === T.b.cc) {
       T.other.push({ kind: 'Train', title: 'Train', each: est.rail.cost, estimate: true, sec: est.rail.sec, approxTime: true, links: links(true, gb) });
@@ -151,6 +151,37 @@
     return `<p class="small">${use} That is the usual ${kind} price at ${p.count} station${p.count > 1 ? 's' : ''} within ${Math.round(p.km / 1.609)} miles of your start${old ? ', from an earlier check' : ', as last reported by them'}.
       ${save >= 1 ? `<b>Cheapest nearby: ${esc(p.best.name)}, ${esc(p.best.postcode)}, ${p.best.pence.toFixed(1)}p</b>, ${(p.best.km / 1.609).toFixed(1)} miles away. Filling up there saves about ${gbp(save)} a tank.` : ''}</p>`;
   }
+  /* What goes on an option's map */
+  const openMaps = {};
+  let shownOptions = [];
+  function mapData(x, T, o) {
+    const pins = [], lines = [], r = x.route, a = T.a.at, b = T.b.at;
+    if (r) {
+      lines.push({ pts: r.line });
+      x.fees.filter(f => f.leg === 'out' && f.at && (f.cost || f.ban)).forEach(f => pins.push({ at: f.at, kind: 'charge', label: f.ban ? '✕' : '£', title: f.name, text: f.ban ? 'Your car is not allowed in.' : `${gbp(f.cost)}. Pay ${f.pay}.` }));
+      (r.jams || []).filter(j => j.at).slice(0, 12).forEach(j => pins.push({ at: j.at, kind: 'works', label: '!', title: j.text, text: j.delay ? dur(j.delay) + ' delay' : '' }));
+      (x.works || []).slice(0, 12).forEach(w => pins.push({ at: w.at, kind: 'works', label: '!', title: w.what, text: w.text.replace(/<[^>]+>/g, '').slice(0, 220) }));
+      const p = liveFuel(); if (p && p.best && p.best.at) pins.push({ at: p.best.at, kind: 'fuel', label: 'F', title: 'Cheapest fuel near your start', text: `${p.best.name}, ${p.best.postcode}: ${p.best.pence.toFixed(1)}p a litre` });
+    } else if (x.flight) {
+      const f = x.flight;
+      lines.push({ pts: [a, f.from.at], dash: true }, { pts: Engine.arc(f.from.at, f.to.at) }, { pts: [f.to.at, b], dash: true });
+      pins.push({ at: f.from.at, kind: 'step', label: '1', title: 'Fly from ' + f.from.name, text: `${f.from.code}. Be there ${f.long ? 3 : 2} hours before.` }, { at: f.to.at, kind: 'step', label: '2', title: 'Land at ' + f.to.name, text: f.to.code });
+    } else if (x.legs) {
+      let n = 0;
+      for (const l of x.legs) {
+        lines.push({ pts: l.pts.length > 1 ? l.pts : [l.at, l.end], dash: l.walk });
+        if (!l.walk) pins.push({ at: l.at, kind: 'step', label: String(++n), title: `${l.leave} ${l.from}${l.platform ? ', platform ' + l.platform : ''}`, text: `${l.text}. Arrives ${l.arrive}.` });
+      }
+      const last = x.legs.filter(l => !l.walk).pop();
+      if (last && Engine.km(last.end, b) > 0.15) pins.push({ at: last.end, kind: 'step', label: '↓', title: `${last.arrive} Get off${last.to ? ' at ' + last.to : ' here'}`, text: 'Then walk to your destination.' });
+    } else lines.push({ pts: [a, b], dash: true });
+    pins.unshift({ at: a, kind: 'start', label: 'A', title: 'Start: ' + T.a.name, text: x.depart ? 'Leave ' + x.depart : '' });
+    pins.push({ at: b, kind: 'end', label: 'B', title: 'Destination: ' + T.b.name, text: x.arrive ? 'Arrive ' + x.arrive : '' });
+    return { pins, lines };
+  }
+  function showMap(d) { const x = shownOptions.find(x => x.id === d.dataset.map); if (x && d.open && !d.querySelector('.map')) RouteMap.show(d, x.id, mapData(x, trip, opts())); }
+  $('results').addEventListener('toggle', e => { const d = e.target; if (!d.dataset || d.dataset.map === undefined || !d.isConnected) return; showMap(d); }, true);
+  $('results').addEventListener('click', e => { const s = e.target.closest('summary'), d = s && s.parentElement; if (d && d.dataset.map !== undefined) openMaps[d.dataset.map] = !d.open; });
   function feeRow(f) {
     const due = f.ban ? '' : f.cost ? `Pay ${esc(f.pay)}.` : '';
     return `<li class="${f.ban ? 'ban' : f.cost ? 'owed' : 'free'}"><div><b>${esc(f.name)}</b><strong>${f.ban ? 'Not allowed' : f.cost ? gbp(f.cost) : 'Free'}</strong></div>
@@ -185,13 +216,13 @@
       ${t ? `<p class="tip"><b>Leave at ${clock(t.leave)}${Engine.dayKey(t.leave) !== Engine.dayKey(T.start) ? ' on ' + day(t.leave) : ''} instead</b>: ${[t.saveCost >= 0.5 ? 'save ' + gbp(t.saveCost) : t.saveCost <= -0.5 ? 'costs ' + gbp(-t.saveCost) + ' more' : '', t.saveSec > 120 ? 'about ' + dur(t.saveSec) + ' quicker' : t.saveSec < -120 ? 'about ' + dur(-t.saveSec) + ' slower' : ''].filter(Boolean).join(', ')}${t.live ? '' : ', based on usual rush hours'}.</p>` : ''}
       ${roads.length ? `<div class="works"><h4>Roadworks and traffic on this route</h4><ul>${roads.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
       ${x.kind === 'Train' && x.estimate && x.cost > 20 ? '<p class="small">This assumes an advance ticket. Buying on the day at busy times can cost several times more.</p>' : ''}
-      ${x.legs ? `<details><summary>Steps</summary><ol>${x.legs.map(l => `<li>${esc(l)}</li>`).join('')}</ol></details>` : ''}
+      <details class="where" data-map="${esc(x.id)}"${(openMaps[x.id] ?? (best && !$('go').disabled)) ? ' open' : ''}><summary>Map</summary><p class="small">${x.legs ? 'Each numbered pin is a place you get on. ' : ''}Tap A, then Next, to follow the journey. Tap the map first to move it.</p></details>
       ${f ? `<p class="small">Allow for travel insurance, seat and bag extras${T.a.cc !== T.b.cc ? ', and any visa or travel permit: <a href="https://www.gov.uk/foreign-travel-advice" target="_blank" rel="noopener">check entry rules</a>' : ''}.</p>` : ''}
       <footer>${r ? `<a class="btn" href="${gmaps(T, x)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ''}${links.map(([k, u]) => `<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">${esc(k)}</a>`).join('')}
       ${(x.estimate || real[x.id] !== undefined) && !r ? `<label class="real">Real total fare £<input type="number" inputmode="decimal" min="0" step="0.01" data-real="${esc(x.id)}" value="${real[x.id] ?? ''}" placeholder="${Math.round(x.cost - (f ? f.ground : 0))}"></label>` : ''}</footer></article>`;
   }
   function render() {
-    const T = trip, o = opts(), xs = options(); if (!xs.length) { $('results').innerHTML = T.failed.length ? `<p class="warn">Could not reach: ${esc(T.failed.join(', '))}. Check your connection and search again.</p>` : ''; return; }
+    const T = trip, o = opts(), xs = shownOptions = options(); if (!xs.length) { $('results').innerHTML = T.failed.length ? `<p class="warn">Could not reach: ${esc(T.failed.join(', '))}. Check your connection and search again.</p>` : ''; return; }
     const top = Math.max(...xs.map(x => x.score)) || 1, best = xs[0], drives = xs.filter(x => x.route), plain = drives.find(x => !x.route.avoids);
     const verdicts = plain ? drives.filter(x => x.route.avoids).map(x => { const c = x.cost - plain.cost, s = x.sec - plain.sec;
       return `Avoiding ${x.route.avoids} ${c < 0 ? 'saves ' + gbp(-c) : 'costs ' + gbp(c) + ' more in fuel and charges'} and takes ${Math.abs(s) < 60 ? 'the same time' : dur(Math.abs(s)) + (s > 0 ? ' longer' : ' less')}. ${x.score < plain.score ? 'Worth it' : 'Not worth it'} at £${o.timeValue} an hour.`; }) : [];
@@ -203,8 +234,12 @@
       <div class="cards">${xs.map((x, i) => card(x, !i, T, o)).join('')}</div>
       ${drives.length && !drives.some(x => x.route.live) ? `<p class="small">Driving times use usual rush hours, not live traffic. Roadworks are shown for London only. For live jams, roadworks and closures everywhere, add a free TomTom key under “Car and preferences”, or open the route in Google Maps before you set off.</p>` : ''}
       <p class="small">Charges last checked ${new Date(CHECKED).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. “About” means an estimate, not a quote. Local tolls and emission zones outside Britain are not listed.</p>`;
+    $('results').querySelectorAll('[data-map][open]').forEach(showMap);
   }
   $('results').addEventListener('change', e => { const id = e.target.dataset.real; if (id === undefined) return; if (e.target.value === '') delete real[id]; else real[id] = Math.max(0, +e.target.value); render(); });
+
+  /* ---- the Android app calls this with its version, and the build number of a newer one if there is one ---- */
+  window.farewiseApp = (version, newer) => { $('about').hidden = false; $('version').textContent = version; $('update').hidden = !newer; };
 
   /* ---- start ---- */
   $('when').value = nowUK();

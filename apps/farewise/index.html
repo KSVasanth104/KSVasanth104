@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Farewise</title><meta name="description" content="Compare driving, train, coach and flights by real cost and time, with every toll and charge you must pay.">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0c1512);--ink:light-dark(#10201a,#eef4f0);--mute:light-dark(#51635b,#a5b7ae);--line:light-dark(#cfd9d3,#2d3d36);--panel:light-dark(#f2f6f3,#15221d);--green:light-dark(#00603a,#00573a);--accent:light-dark(#00603a,#6fd6a6);--yellow:#ffd200;--red:light-dark(#b3131b,#ff8d8d)}
 /* Older phones without light-dark(): light colours only */
@@ -39,9 +40,12 @@ dl div,.fees li>div{display:flex;justify-content:space-between;gap:12px}dl{borde
 h4{font-size:15px}.works ul{list-style:disc;padding-left:20px;font-size:14px}.works li{overflow-wrap:anywhere}ol{padding-left:22px;font-size:15px}
 article footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.btn{display:inline-flex;align-items:center;padding:0 14px;border:1.5px solid var(--accent);text-decoration:none;font-weight:600;font-size:15px}
 .real{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500}.real input{width:96px!important}
+.map{height:320px;border-radius:8px;z-index:0;margin-top:6px;color:#10201a}.where .small{margin:0}.pin span{display:grid;place-items:center;width:30px;height:30px;border-radius:50% 50% 50% 4px;border:2px solid #fff;color:#fff;font:800 14px/1 system-ui,sans-serif;box-shadow:0 1px 5px #0008}.pin{outline-offset:3px}.map .leaflet-popup-content{font-size:14px;line-height:1.4;margin:12px 14px}.map a{color:#00603a}.nav{display:flex;gap:8px;margin-top:8px}.nav button{flex:1;border:1.5px solid #00603a;background:#fff;color:#00603a;font-weight:600;cursor:pointer}.nav button:disabled{opacity:.35}
+#update{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--yellow);color:#10201a;padding:10px 16px;font-weight:600}#update a{background:#10201a;color:#fff;border:0}
 main{padding-bottom:48px}
 @media(max-width:640px){.sign{grid-template-columns:minmax(0,1fr)}#swap{justify-self:start}.bars>div{grid-template-columns:minmax(0,1fr) auto}.bars i{grid-column:1/-1;grid-row:2}}
 </style></head><body>
+<div id="update" role="status" hidden><span>A new version of Farewise is ready. Your settings stay.</span><a class="btn" href="https://github.com/KSVasanth104/KSVasanth104/releases/download/farewise-latest/Farewise.apk">Download</a></div>
 <div class="top"><div class="wrap"><h1>Farewise</h1><p>What a trip really costs, with every charge you would otherwise be fined for.</p>
 <form id="form" autocomplete="off">
 <div class="sign">
@@ -69,6 +73,7 @@ main{padding-bottom:48px}
 <label>TomTom key for live traffic and roadworks (optional)<input id="tomtom" type="text" spellcheck="false"><span class="hint">Free at <a href="https://developer.tomtom.com" target="_blank" rel="noopener">developer.tomtom.com</a>. Saved only in this browser.</span></label>
 </details></form></div></div>
 <main class="wrap"><div id="status" role="status"></div><div id="results"></div>
-<p class="small">Data: © OpenStreetMap contributors, Photon, Valhalla (FOSSGIS), OSRM, Transitous, TfL Open Data, OurAirports. Pump prices: Fuel Finder, contains public sector information licensed under the Open Government Licence v3.0. Your start and destination are sent to these services to find routes.</p></main>
-<script src="src/geodata.js"></script><script src="src/charges.js"></script><script src="src/engine.js"></script><script src="src/fuel.js"></script><script src="src/api.js"></script><script src="src/app.js"></script>
+<p class="small">Data: © OpenStreetMap contributors, Photon, Valhalla (FOSSGIS), OSRM, Transitous, TfL Open Data, OurAirports. Pump prices: Fuel Finder, contains public sector information licensed under the Open Government Licence v3.0. Your start and destination are sent to these services to find routes.</p>
+<p class="small" id="about" hidden>Farewise <span id="version"></span>. <a href="/check-for-updates">Check for updates</a></p></main>
+<script src="src/geodata.js"></script><script src="src/charges.js"></script><script src="src/engine.js"></script><script src="vendor/leaflet/leaflet.js"></script><script src="src/map.js"></script><script src="src/fuel.js"></script><script src="src/api.js"></script><script src="src/app.js"></script>
 </body></html>

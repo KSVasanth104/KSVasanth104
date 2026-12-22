@@ -69,7 +69,7 @@ var Api = (() => {
     return j.routes.map(r => {
       const line = r.legs.flatMap(l => l.points.map(p => [p.latitude, p.longitude])), s = r.summary;
       const jams = (r.sections || []).filter(x => x.sectionType === 'TRAFFIC' && (x.delayInSeconds > 60 || /ROAD_(WORK|CLOSURE)/.test(x.simpleCategory)))
-        .map(x => ({ text: { ROAD_WORK: 'Roadworks', ROAD_CLOSURE: 'Road closed', JAM: 'Traffic jam' }[x.simpleCategory] || 'Delay', delay: x.delayInSeconds || 0 }));
+        .map(x => ({ text: { ROAD_WORK: 'Roadworks', ROAD_CLOSURE: 'Road closed', JAM: 'Traffic jam' }[x.simpleCategory] || 'Delay', delay: x.delayInSeconds || 0, at: line[x.startPointIndex] }));
       return finish({ line, km: s.lengthInMeters / 1000, sec: s.travelTimeInSeconds, live: true, delay: s.trafficDelayInSeconds, jams, via: [], tollKmAbroad: 0 });
     });
   }
@@ -80,19 +80,22 @@ var Api = (() => {
       return { at: [lat, lon], what: d.category || 'Disruption', severity: d.severity || '', text: d.comments || [d.location, d.currentUpdate].filter(Boolean).join(': '), minor: /minimal|no impact/i.test(d.severity), from: Date.parse(d.startDateTime) || 0, to: Date.parse(d.endDateTime) || Infinity }; })
       .filter(d => !isNaN(d.at[0]));
   }
+  const shape = l => { try { return JSON.parse(l.path.lineString); } catch { return []; } };
   /* London public transport with fares: TfL */
   async function tflJourney(a, b, t) {
     const s = new Date(t).toISOString();
     const j = await get(`https://api.tfl.gov.uk/Journey/JourneyResults/${a.join(',')}/to/${b.join(',')}?date=${s.slice(0, 10).replace(/-/g, '')}&time=${s.slice(11, 16).replace(':', '')}`, 20000);
     return (j.journeys || []).map(x => ({ sec: x.duration * 60, fare: x.fare ? x.fare.totalCost / 100 : null,
-      legs: x.legs.map(l => ({ mode: l.mode.name, text: l.instruction.summary })), start: x.startDateTime, end: x.arrivalDateTime }));
+      legs: x.legs.map(l => ({ mode: l.mode.name, text: l.instruction.summary, walk: l.mode.name === 'walking', from: l.departurePoint.commonName, to: l.arrivalPoint.commonName, at: [l.departurePoint.lat, l.departurePoint.lon], end: [l.arrivalPoint.lat, l.arrivalPoint.lon], leave: (l.departureTime || '').slice(11, 16), arrive: (l.arrivalTime || '').slice(11, 16), pts: shape(l) })), start: x.startDateTime, end: x.arrivalDateTime }));
   }
+  const hm = s => new Date(s).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
   /* Trains, coaches and buses across Britain and Europe: Transitous. `instant` is a real moment. */
   async function transit(a, b, instant, modes) {
     const j = await get(`https://api.transitous.org/api/v5/plan?fromPlace=${a.join(',')}&toPlace=${b.join(',')}&time=${encodeURIComponent(instant.toISOString())}&numItineraries=4${modes ? '&transitModes=' + modes : ''}`, 30000);
     return (j.itineraries || []).map(i => ({ start: i.startTime, end: i.endTime, sec: i.duration, changes: i.transfers,
       legs: i.legs.map(l => ({ mode: l.mode, agency: l.agencyName || '', km: l.from && l.to ? Engine.km([l.from.lat, l.from.lon], [l.to.lat, l.to.lon]) : 0,
-        text: l.mode === 'WALK' ? `Walk ${Math.round(l.duration / 60)} min` : `${l.agencyName || l.mode} ${l.displayName || l.routeShortName || ''}: ${l.from.name} to ${l.to.name}`, at: l.startTime })) }));
+        text: l.mode === 'WALK' ? `Walk ${Math.round(l.duration / 60)} min` : `${l.agencyName || l.mode} ${l.displayName || l.routeShortName || ''}: ${l.from.name} to ${l.to.name}`, walk: l.mode === 'WALK', from: l.from.name, to: l.to.name, platform: l.from.track || '',
+        at: [l.from.lat, l.from.lon], end: [l.to.lat, l.to.lon], leave: hm(l.startTime), arrive: hm(l.endTime), pts: l.legGeometry && l.legGeometry.points ? Engine.decode(l.legGeometry.points, l.legGeometry.precision || 6) : [] })) }));
   }
   return { places, find, valhalla, osrm, tomtom, tflWorks, tflJourney, transit, fromValhalla };
 })();

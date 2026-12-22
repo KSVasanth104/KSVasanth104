@@ -168,7 +168,7 @@ var Engine = (() => {
         if (h.c.daily || f.ban) { // one payment a day; an overnight or multi-day stay is not driven, so not charged
           const k = f.id + dayKey(at); if (days.has(k) && f.cost) continue; if (f.cost || f.ban) days.add(k);
         }
-        fees.push({ ...f, leg: n ? 'return' : 'out' });
+        fees.push({ ...f, at: h.at, leg: n ? 'return' : 'out' });
       }
     });
     const legs = trips.length, f = fuel(route.km, o) * legs, tolls = fees.reduce((s, x) => s + x.cost, 0);
@@ -194,6 +194,13 @@ var Engine = (() => {
 
   /* A box about 300 m across: tells the router to stay off the road at this point. */
   const block = ([lat, lon], r = 0.15) => { const a = r / 111, b = a / Math.cos(lat * RAD); return [[lon - b, lat - a], [lon + b, lat - a], [lon + b, lat + a], [lon - b, lat + a], [lon - b, lat - a]]; };
+
+  function arc(a, b, n = 40) { // the curve a plane follows (great circle)
+    const v = ([la, lo]) => [Math.cos(la * RAD) * Math.cos(lo * RAD), Math.cos(la * RAD) * Math.sin(lo * RAD), Math.sin(la * RAD)], p = v(a), q = v(b), w = km(a, b) / 6371, out = [];
+    for (let i = 0; i <= n; i++) { const s = Math.sin((1 - i / n) * w) / Math.sin(w), t = Math.sin(i / n * w) / Math.sin(w), [x, y, z] = p.map((c, k) => s * c + t * q[k]); out.push([Math.atan2(z, Math.hypot(x, y)) / RAD, Math.atan2(y, x) / RAD]); }
+    for (let i = 1; i < out.length; i++) while (Math.abs(out[i][1] - out[i - 1][1]) > 180) out[i][1] += out[i][1] < out[i - 1][1] ? 360 : -360; // do not jump back across the date line
+    return out;
+  }
 
   /* ---- things we can only estimate ---- */
   function estimateTransit(a, b) {
@@ -254,6 +261,6 @@ var Engine = (() => {
     return false;
   }
   return { km, wall, plus, dayKey, decode, bankHolidays, touch, price, costDrive, driveTime, bestDeparture, block, fuel, rush, estimateTransit, transitFare,
-    nearAirports, flights, rank, nearLine, inZone, money };
+    nearAirports, flights, rank, nearLine, arc, inZone, money };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

@@ -9,9 +9,13 @@ android {
         targetSdk = 35
         // Cloud builds number themselves, so each one installs over the last.
         val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(100)
-        versionCode = build ?: 2
-        versionName = if (build != null) "1.1 (build $build)" else "1.1 (local)"
+        versionCode = build ?: 3
+        versionName = if (build != null) "1.2 (build $build)" else "1.2 (local)"
     }
+    // Where the app looks for a newer build. The cloud test points this at a pretend release.
+    val releaseApi = providers.gradleProperty("releaseApi").getOrElse("https://api.github.com/repos/KSVasanth104/KSVasanth104/releases/tags/farewise-latest")
+    defaultConfig { buildConfigField("String", "RELEASE_API", "\"$releaseApi\"") }
+    buildFeatures { buildConfig = true }
     // The cloud build keeps its key in GitHub's build cache, never in this public repository.
     val key = rootProject.file("signing/farewise.jks")
     signingConfigs {
@@ -37,6 +41,6 @@ abstract class CopyWeb : DefaultTask() {
 val webRoot = rootProject.layout.projectDirectory.dir("..")
 val copyWeb = tasks.register<CopyWeb>("copyWeb") {
     root.set(webRoot)
-    web.from(webRoot.file("index.html"), webRoot.dir("src").asFileTree)
+    web.from(webRoot.file("index.html"), webRoot.dir("src").asFileTree, webRoot.dir("vendor").asFileTree)
 }
 androidComponents { onVariants { it.sources.assets?.addGeneratedSourceDirectory(copyWeb, CopyWeb::out) } }

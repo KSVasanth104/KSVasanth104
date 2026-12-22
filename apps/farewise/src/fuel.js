@@ -38,7 +38,7 @@ var Fuel = (() => {
       const here = all.filter(x => x.km <= r); if (here.length < need) continue;
       const mid = median(here.map(x => x.s[g])), open = here.filter(x => x.s[g] > mid * 0.85 && !/costco/i.test(x.s[4])), ok = open.length ? open : here; // far below everyone else is a typing error; Costco is for members only
       const best = ok.reduce((a, b) => b.s[g] < a.s[g] || (b.s[g] === a.s[g] && b.km < a.km) ? b : a);
-      return { pence: Math.round(mid * 10) / 10, count: here.length, km: r, best: { name: best.s[4], postcode: best.s[5], pence: best.s[g], km: best.km } };
+      return { pence: Math.round(mid * 10) / 10, count: here.length, km: r, best: { name: best.s[4], postcode: best.s[5], pence: best.s[g], km: best.km, at: [best.s[0], best.s[1]] } };
     }
     return null;
   }

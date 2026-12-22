@@ -35,6 +35,7 @@ def field(i):
     return lambda n: n.get("resource-id") == i
 
 subprocess.run(["adb", "install", "-r", "Farewise.apk"], check=True, timeout=120)
+adb("shell", "pm", "grant", "com.farewise.app", "android.permission.POST_NOTIFICATIONS")
 adb("shell", "am", "start", "-n", "com.farewise.app/.MainActivity")
 for box, place in (("from", "Leeds"), ("to", "Manchester")):
     tap(wait(field(box), box + " box")); time.sleep(1)
@@ -55,3 +56,18 @@ print("Fuel:", [label(n) for n in nodes() if re.search(r"Uses about|Cheapest nea
 open("screen.png", "wb").write(adb("exec-out", "screencap", "-p"))
 print("Results:", [label(n) for n in nodes() if label(n)][:40])
 print("App opened, searched and showed results")
+
+wait(lambda n: label(n).startswith("Start: Leeds"), "the start pin on the map", 40)
+wait(lambda n: label(n).startswith("Destination: Manchester"), "the destination pin on the map", 20)
+print("Map shows its pins")
+
+# The same app, but looking at a pretend newer release
+subprocess.run(["adb", "install", "-r", "FarewiseUpdateTest.apk"], check=True, timeout=120)
+adb("shell", "pm", "clear", "com.farewise.app"); adb("shell", "pm", "grant", "com.farewise.app", "android.permission.POST_NOTIFICATIONS")
+adb("shell", "am", "start", "-n", "com.farewise.app/.MainActivity")
+wait(lambda n: "new version of Farewise is ready" in label(n), "the update bar", 60)
+if b"Farewise update available" not in adb("shell", "dumpsys", "notification", "--noredact"):
+    sys.exit("FAILED: no update notification")
+if b"com.farewise.app/.UpdateJob" not in adb("shell", "dumpsys", "jobscheduler"):
+    sys.exit("FAILED: no background check scheduled")
+print("Update bar, notification and background check work")

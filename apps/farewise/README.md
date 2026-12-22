@@ -9,7 +9,8 @@ and the penalty, then checks whether a detour or a different departure time is b
 `node build.mjs` writes `dist/farewise.html`, one file that opens in any browser. Needs internet; no account.
 
 ## Android app
-`android/` packs the same page into an installable app (Android 8 or later). It asks for internet access only.
+`android/` packs the same page into an installable app (Android 8 or later). It checks the download link twice a day and shows a notification and a bar when there is a newer build;
+the release notes must keep the words `versionCode N`, which it reads.
 GitHub builds it on every change. Once this is on the default branch, the newest build is always at
 <https://github.com/KSVasanth104/KSVasanth104/releases/download/farewise-latest/Farewise.apk>.
 Builds from other branches have a different signing key, so uninstall those before installing from the link.

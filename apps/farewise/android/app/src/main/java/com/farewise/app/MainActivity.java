@@ -1,8 +1,10 @@
 package com.farewise.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,12 +20,13 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.io.IOException;
 import java.util.Map;
+import org.json.JSONObject;
 
 /** Shows the Farewise page that is packed inside the app. Every link opens in the phone's own apps. */
 public class MainActivity extends Activity {
     // Android reserves this domain for pages inside apps: it never reaches the internet.
     private static final String HOST = "appassets.androidplatform.net";
-    private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript");
+    private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript", "css", "text/css");
     private WebView web;
 
     @Override
@@ -51,12 +54,51 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                if (HOST.equals(r.getUrl().getHost())) return false;
+                if (HOST.equals(r.getUrl().getHost())) {
+                    if (!"/check-for-updates".equals(r.getUrl().getPath())) return false;
+                    checkNow();
+                    return true;
+                }
                 open(r.getUrl());
                 return true;
             }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                showVersion();
+            }
         });
         if (state == null || web.restoreState(state) == null) web.loadUrl("https://" + HOST + "/index.html");
+
+        AppUpdate.schedule(this);
+        if (Build.VERSION.SDK_INT >= 33 && !AppUpdate.askedToNotify(this)
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 1); // asked once only
+        }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (AppUpdate.due(this)) new Thread(() -> { AppUpdate.check(getApplicationContext()); runOnUiThread(this::showVersion); }).start();
+    }
+
+    /** Tells the page which version this is, and whether to show its "new version" bar. */
+    private void showVersion() {
+        if (isDestroyed()) return;
+        web.evaluateJavascript("window.farewiseApp && farewiseApp(" + JSONObject.quote(BuildConfig.VERSION_NAME) + "," + AppUpdate.newer(this) + ")", null);
+    }
+
+    private void checkNow() {
+        Toast.makeText(this, "Checking\u2026", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            boolean ok = AppUpdate.check(getApplicationContext());
+            runOnUiThread(() -> {
+                showVersion();
+                Toast.makeText(this, !ok ? "Could not check. Try again later." : AppUpdate.newer(this) ? "A new version is ready: see the top of the page" : "You have the latest version", Toast.LENGTH_LONG).show();
+                if (ok && AppUpdate.newer(this) && !isDestroyed()) web.evaluateJavascript("scrollTo(0,0)", null);
+            });
+        }).start();
     }
 
     private WebResourceResponse packed(String path) {

@@ -47,6 +47,9 @@ jobs:
         run: |
           ./gradlew --no-daemon lintRelease assembleRelease
           cp app/build/outputs/apk/release/app-release.apk Farewise.apk
+          # Only for the emulator: believes a much newer release exists
+          ./gradlew --no-daemon assembleRelease -PreleaseApi="https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/apps/farewise/android/test-release.json"
+          cp app/build/outputs/apk/release/app-release.apk FarewiseUpdateTest.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Farewise-apk
@@ -84,7 +87,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG=farewise-latest
-          NOTES="Latest Farewise build ($(date -u +'%Y-%m-%d %H:%M UTC'), commit ${GITHUB_SHA::7}). Download Farewise.apk on your Android phone and open it to install."
+          NOTES="Latest Farewise build ($(date -u +'%Y-%m-%d %H:%M UTC'), commit ${GITHUB_SHA::7}, versionCode $((100 + GITHUB_RUN_NUMBER))). Download Farewise.apk on your Android phone and open it to install."
           if gh release view "$TAG" >/dev/null 2>&1; then gh release edit "$TAG" --notes "$NOTES"
           else gh release create "$TAG" --target "$GITHUB_SHA" --title "Farewise (latest)" --notes "$NOTES"; fi
           gh release upload "$TAG" Farewise.apk --clobber
