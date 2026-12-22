@@ -1,7 +1,12 @@
 package com.drivetube.app
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
+import android.os.PowerManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Handler
@@ -120,6 +125,16 @@ class MusicService : MediaLibraryService() {
                 }
             }
 
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // Another app (YouTube, Shorts, Instagram…) took the sound while the music played: remember,
+                // so the music comes back once that app goes quiet with the screen off. Pausing or playing
+                // by hand forgets it.
+                interruptedAt = if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS) {
+                    VoiceLog.add("Music paused: another app is playing")
+                    SystemClock.elapsedRealtime()
+                } else 0L
+            }
+
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 // Talking with Gemini: the "play" Google sends after a car voice request waits until the chat ends.
                 if (isPlaying && Talk.holdsMusic()) {
@@ -211,6 +226,9 @@ class MusicService : MediaLibraryService() {
                 }
             }
         }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // The steering wheel's ^ / v buttons jump 10 s (twice quickly: next / previous song).
         val steering = SteeringPlayer(
             player, packageName, { session },
@@ -223,6 +241,39 @@ class MusicService : MediaLibraryService() {
     }
 
     private var playerRef: ExoPlayer? = null
+
+    /** When another app took the sound and paused the music (elapsedRealtime), or 0. */
+    private var interruptedAt = 0L
+
+    /**
+     * The screen turned off: if another app had paused the music (YouTube Shorts…) and has now gone
+     * quiet (YouTube stops with the screen off), the music carries on.
+     */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (interruptedAt == 0L || !Prefs.youTubeHandoff) return
+            // Only for a recent interruption (the last hour).
+            if (SystemClock.elapsedRealtime() - interruptedAt > 3600_000L) { interruptedAt = 0L; return }
+            listOf(1_500L, 4_000L, 8_000L).forEach { main.postDelayed({ resumeAfterOtherApp() }, it) }
+        }
+    }
+
+    private fun resumeAfterOtherApp() {
+        val player = playerRef ?: return
+        if (interruptedAt == 0L || player.playWhenReady) return
+        if (getSystemService(PowerManager::class.java)?.isInteractive != false) return // screen back on
+        if (getSystemService(AudioManager::class.java)?.isMusicActive == true) return // the other app still plays
+        if (player.mediaItemCount == 0) return
+        interruptedAt = 0L
+        VoiceLog.add("Screen off and the other app went quiet: resuming Drive Tube music")
+        player.prepare()
+        player.play()
+        main.postDelayed({
+            if (playerRef?.isPlaying != true) {
+                VoiceLog.add("Music didn't start: Android may be holding Drive Tube back. Set Battery to Unrestricted in Settings › Car autoplay")
+            }
+        }, 5_000)
+    }
     private var stallFrom = 0L
 
     /**
@@ -439,6 +490,7 @@ class MusicService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenOff) }
         Talk.musicHook = null
         autoSave.removeCallbacksAndMessages(null)
         main.removeCallbacksAndMessages(null)
