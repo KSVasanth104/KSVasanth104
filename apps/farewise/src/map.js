@@ -21,6 +21,7 @@ var RouteMap = (() => {
       const s = document.createElement('span'); s.textContent = p.label; s.style.background = COLOUR[p.kind]; if (p.kind === 'charge') s.style.color = '#10201a';
       marks.push(L.marker(p.at, { icon: L.divIcon({ className: 'pin', html: s, iconSize: [30, 30], iconAnchor: [15, 34], popupAnchor: [0, -30] }), title: p.title, alt: p.title, riseOnHover: true, zIndexOffset: { charge: 9000, start: 6000, end: 6000, step: 3000 }[p.kind] || 0 })
         .bindPopup(() => text(p, i, marks), { minWidth: 170, maxWidth: 240, autoPanPadding: [16, 16] }).addTo(m.layer));
+      marks[i].getElement().setAttribute('aria-label', p.title); // otherwise a screen reader only says "A"
     });
   }
   function show(box, id, data) {

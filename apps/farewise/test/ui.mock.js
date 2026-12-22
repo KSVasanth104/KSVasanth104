@@ -34,6 +34,7 @@ const PL = { bromley: ['Bromley', 51.406, .015, 'GB'], romford: ['Romford', 51.5
   const bus = p.locator('article', { hasText: 'Elizabeth line' }); await bus.locator('summary').click(); await bus.locator('.pin[title^="08:05 Abbey <i>Wood"]').click(); assert.match(await bus.locator('.leaflet-popup').innerText(), /Elizabeth line to Romford\. Arrives 09:20/);
   const title = () => bus.locator('.leaflet-popup b').last().innerText(); await bus.locator('.nav button', { hasText: 'Next' }).last().click(); await p.waitForTimeout(400); assert.match(await title(), /09:20 Get off at Romford/); await bus.locator('.nav button', { hasText: 'Back' }).last().click(); await p.waitForTimeout(400); assert.match(await title(), /08:05 Abbey/);
   await bus.locator('.map').scrollIntoViewIfNeeded(); if (shots) await bus.locator('.map').screenshot({ path: shots + '/popup.png' });
+  assert.ok(await p.locator('.best').getByRole('button', { name: 'Start: Bromley' }).count(), 'pins are named for screen readers');
   assert.doesNotMatch(t, /\nSteps\n/); await p.fill('#value', '12'); assert.equal(await p.locator('.map').count(), 2, 'maps stay open when the ranking is redrawn');
   assert.equal(await p.isHidden('#update'), true); await p.evaluate(() => farewiseApp('1.2', true)); assert.equal(await p.isVisible('#update'), true); await p.evaluate(() => farewiseApp('1.2', false)); await p.fill('#value', '10');
   assert.equal(asked[1].exclude_polygons.length, 1);
