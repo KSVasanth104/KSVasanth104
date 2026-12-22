@@ -177,9 +177,11 @@ on afterwards.
   for it are trailers and video songs; say "trailer", "full movie" or "video" to get those instead. Without it, Drive Tube plays the best **YouTube video** on
   it as audio: "play Airbus vs Boeing on Drive Tube", "play podcast on women's struggle on Drive Tube".
   "Play music", "liked songs" and "downloads" still play your own lists.
-- **Playlists:** say **"playlist"** for one of the playlists: "play travel song playlist on Drive Tube",
-  "gym playlist", "trending playlist", or a playlist you made, by its name. Without "playlist" ("play
-  travel songs") it's a YouTube search, as audio.
+- **Playlists:** a mood or collection on its own plays that playlist from the app: "play trending songs",
+  "play love songs", "gym", "90s", "travel", or a playlist you made, by its name. Add **"on YouTube"**
+  to get YouTube instead, as audio: "play love songs on YouTube on Drive Tube".
+- **Playing from:** the player screens (and the car screen's album line) show where the song is playing
+  from: the playlist, "Shuffle everything (hits)", your voice request, Search, "Similar songs".
 - **News in the car:** Google blocks "play … news" as video while driving. Say **"Play Tamil
   seithigal on DriveTube"** or **"Play Tamil news podcast on DriveTube"** instead.
 - **On the phone:** the ✦ button on Home, a question asked to DriveTube's microphone, or

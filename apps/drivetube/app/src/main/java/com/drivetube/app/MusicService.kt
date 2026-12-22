@@ -313,7 +313,7 @@ class MusicService : MediaLibraryService() {
                 extending = false
                 if (more.isEmpty() || session == null) return@post
                 MusicStore.putTracks(more)
-                player.addMediaItems(more.map { TrackItems.build(it) })
+                player.addMediaItems(more.map { TrackItems.build(it, "Similar songs") })
             }
         }
     }
@@ -324,7 +324,7 @@ class MusicService : MediaLibraryService() {
         val inQueue = (0 until n).map { player.getMediaItemAt(it).mediaId }.toSet()
         val recentArtists = (maxOf(0, idx - 3)..idx).map { player.getMediaItemAt(it).mediaMetadata.artist?.toString().orEmpty() }
         val songs = Recommender.fromPhone(inQueue, recentArtists, 3)
-        if (songs.isNotEmpty()) player.addMediaItems(idx + 1, songs.map { TrackItems.build(it) })
+        if (songs.isNotEmpty()) player.addMediaItems(idx + 1, songs.map { TrackItems.build(it, "Songs on your phone (weak signal)") })
         return songs.size
     }
 
@@ -428,6 +428,7 @@ class MusicService : MediaLibraryService() {
         val to = (from + 300).coerceAtMost(count)
         val tracks = (from until to).map { TrackItems.toTrack(player.getMediaItemAt(it)) }
         Prefs.saveQueue(tracks, player.currentMediaItemIndex - from, player.currentPosition)
+        Prefs.queueSource = TrackItems.from(player.currentMediaItem)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session

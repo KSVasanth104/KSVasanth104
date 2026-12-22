@@ -103,7 +103,7 @@ class MusicActivity : AppCompatActivity() {
         home.adapter = homeAdapter
 
         searchAdapter = TrackAdapter(
-            onClick = { list, pos -> MusicPlayer.playTracks(this, list, pos) },
+            onClick = { list, pos -> MusicPlayer.playTracks(this, list, pos, from = "Search") },
             onMore = { v, t -> TrackActions.show(this, v, t) },
         )
         findViewById<RecyclerView>(R.id.search_results).apply {
@@ -432,7 +432,7 @@ class MusicActivity : AppCompatActivity() {
 
     private fun collectionOptions(c: MusicCollection) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
-        actions += "Shuffle play" to { MusicPlayer.shuffle(this, MusicStore.tracksOf(c.id)) }
+        actions += "Shuffle play" to { MusicPlayer.shuffleCollection(this, c.id) }
         actions += (if (c.keepOffline) "Stop keeping offline" else "Keep offline (download on Wi-Fi)") to {
             MusicStore.setKeepOffline(c.id, !c.keepOffline)
             if (!c.keepOffline) {
@@ -494,9 +494,9 @@ class MusicActivity : AppCompatActivity() {
         fromCar = true
         val started = when (Prefs.autoplaySource) {
             Prefs.SOURCE_FAVORITE -> playPick() || resume()
-            Prefs.SOURCE_DOWNLOADS -> MusicPlayer.shuffle(this, MusicStore.tracksOf(MusicStore.DOWNLOADS)) || resume()
-            Prefs.SOURCE_NEW -> MusicPlayer.shuffle(this, MusicStore.tracksOf("new")) || resume()
-            Prefs.SOURCE_TRENDING -> MusicPlayer.shuffle(this, MusicStore.tracksOf("trending")) || resume()
+            Prefs.SOURCE_DOWNLOADS -> MusicPlayer.shuffleCollection(this, MusicStore.DOWNLOADS) || resume()
+            Prefs.SOURCE_NEW -> MusicPlayer.shuffleCollection(this, "new") || resume()
+            Prefs.SOURCE_TRENDING -> MusicPlayer.shuffleCollection(this, "trending") || resume()
             Prefs.SOURCE_EVERYTHING -> MusicPlayer.shuffleEverything(this) || resume()
             else -> resume()
         }
@@ -511,7 +511,7 @@ class MusicActivity : AppCompatActivity() {
     private fun playPick(): Boolean {
         val pick = Prefs.carPick ?: return false
         return if (pick.url.startsWith("collection:")) {
-            MusicPlayer.shuffle(this, MusicStore.tracksOf(pick.url.removePrefix("collection:")))
+            MusicPlayer.shuffleCollection(this, pick.url.removePrefix("collection:"))
         } else {
             MusicPlayer.playYouTube(this, pick.url, title = pick.title)
         }
@@ -530,7 +530,7 @@ class MusicActivity : AppCompatActivity() {
         if (MusicPlayer.restoreAndPlay(this)) return true
         if (webUrl != null && MusicPlayer.playYouTube(this, webUrl, (Prefs.lastPosition * 1000).toLong(), Prefs.lastTitle)) return true
         // No signal and nothing to resume: play downloads.
-        return MusicPlayer.shuffle(this, MusicStore.tracksOf(MusicStore.DOWNLOADS))
+        return MusicPlayer.shuffleCollection(this, MusicStore.DOWNLOADS)
     }
 
     // ---------------- adapters ----------------

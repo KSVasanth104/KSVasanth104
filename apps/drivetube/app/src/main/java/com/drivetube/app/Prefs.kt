@@ -204,6 +204,11 @@ object Prefs {
     fun clearRecent() = writeList(KEY_RECENT, emptyList())
 
     // ---- Music queue (for resuming) ----
+    /** Where the saved queue was playing from (shown again when it's continued). */
+    var queueSource: String?
+        get() = sp.getString("queue_source", null)
+        set(v) = sp.edit().putString("queue_source", v).apply()
+
     fun saveQueue(tracks: List<Track>, index: Int, positionMs: Long) {
         val arr = JSONArray()
         tracks.forEach { arr.put(it.toJson()) }

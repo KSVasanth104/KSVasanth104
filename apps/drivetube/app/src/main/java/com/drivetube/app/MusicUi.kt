@@ -211,7 +211,8 @@ class MiniPlayer(private val activity: Activity) : Player.Listener {
         view.visibility = View.VISIBLE
         val md = item.mediaMetadata
         title.text = md.title ?: ""
-        artist.text = md.artist ?: ""
+        // "Artist · Trending Tamil songs": where it's playing from.
+        artist.text = listOfNotNull(md.artist?.toString()?.takeIf { it.isNotBlank() }, TrackItems.from(item)).joinToString(" · ")
         play.setImageResource(if (c.isPlaying || c.playWhenReady) R.drawable.ic_pause else R.drawable.ic_play)
         if (artFor != item.mediaId) {
             artFor = item.mediaId

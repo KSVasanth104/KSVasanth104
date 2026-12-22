@@ -194,7 +194,11 @@ object MusicCache {
 
 /** Converts between library tracks and player items. */
 object TrackItems {
-    fun build(t: Track): MediaItem {
+    /**
+     * [from] is where the song is playing from (a playlist, "Shuffle everything", a voice request):
+     * shown on the player screens and as the album line on the car screen.
+     */
+    fun build(t: Track, from: String? = null): MediaItem {
         if (YouTubeMusic.isLive(t.id)) {
             return MediaItem.Builder()
                 .setMediaId(t.id)
@@ -202,6 +206,7 @@ object TrackItems {
                 .setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
                 .setMediaMetadata(
                     MediaMetadata.Builder().setTitle(t.title.ifBlank { "Live" }).setArtist(t.artist + " · LIVE")
+                        .setStation(from).setAlbumTitle(from)
                         .setArtworkUri(Uri.parse(t.bigThumbnail)).setIsPlayable(true).setIsBrowsable(false).build()
                 )
                 .build()
@@ -212,6 +217,8 @@ object TrackItems {
         val md = MediaMetadata.Builder()
             .setTitle(t.title.ifBlank { "Loading…" })
             .setArtist(t.artist)
+            .setStation(from)
+            .setAlbumTitle(from)
             .setArtworkUri(art)
             .setIsPlayable(true)
             .setIsBrowsable(false)
@@ -226,8 +233,11 @@ object TrackItems {
 
     fun rebuild(item: MediaItem): MediaItem {
         if (item.mediaId.startsWith(Speech.PREFIX)) return Speech.rebuild(item) ?: item
-        return build(MusicStore.track(item.mediaId) ?: toTrack(item))
+        return build(MusicStore.track(item.mediaId) ?: toTrack(item), from(item))
     }
+
+    /** Where a queued song is playing from (see [build]). */
+    fun from(item: MediaItem?): String? = item?.mediaMetadata?.station?.toString()?.takeIf { it.isNotBlank() }
 
     fun toTrack(item: MediaItem): Track = Track(
         item.mediaId,

@@ -71,11 +71,9 @@ object VoiceCommands {
             "பாட்டு|பாடல்|\\w \\bby\\b \\w"
     )
 
-    /** DriveTube's own lists work without saying "playlist": "play my liked", "play downloads". */
-    private val ownLists = setOf(MusicStore.LIKED, MusicStore.DOWNLOADS, "foryou")
 
-    /** Saying "playlist" means one of the playlists ("play travel song playlist"); without it, a YouTube search. */
-    private val playlistWord = Regex("\\b(playlist|playlists|play list)\\b")
+    /** "… on YouTube": a YouTube video, played as audio, never one of the playlists. */
+    private val youTubeWord = Regex("\\b(youtube|you tube)\\b")
 
     private val liveWord = Regex("\\b(live|now live|live stream)\\b")
 
@@ -98,33 +96,37 @@ object VoiceCommands {
         // Songs only when asked for by name: "play Vaathi Coming song", "Anirudh songs", "gym music".
         // Anything else ("Airbus vs Boeing", "podcast on women's struggle") is a YouTube video, as audio.
         val wantsMusic = musicWord.containsMatchIn(q)
-        val wantsPlaylist = playlistWord.containsMatchIn(q)
+
+        // "Play Vaathi Coming on YouTube", "play love songs on YouTube": straight to YouTube.
+        if (youTubeWord.containsMatchIn(q) && !offline) {
+            if (spoken.containsMatchIn(q)) spokenContent(q)?.let { return it }
+            topVideos(q)?.let { return it }
+        }
 
         // "play music", "shuffle everything", "play anything"
         if (rest(q).isEmpty() || rest(q, everything).isEmpty()) {
             return Result("Shuffle everything", Recommender.shuffleAll(ctx)).orNullIfEmpty()
         }
 
-        // One of the playlists by name: "play travel song playlist", "play my gym playlist".
+        // One of the playlists by name: "play travel songs", "play my gym playlist", "Trending Tamil songs".
         val wanted = rest(q)
-        if (wantsPlaylist) MusicStore.collections().firstOrNull { c -> rest(normalize(c.name)) == wanted }?.let { c ->
+        MusicStore.collections().firstOrNull { c -> rest(normalize(c.name)) == wanted }?.let { c ->
             val tracks = MusicStore.tracksOf(c.id)
             if (tracks.isNotEmpty()) return Result(c.name, if (c.id == "trending" || c.id == "top") tracks else Taste.freshOrder(tracks))
         }
 
-        // A built-in playlist: "trending playlist", "90s hits playlist", "play my liked songs".
+        // A built-in playlist: "trending songs", "90s hits", "play my liked songs". The word alone
+        // counts too ("trending", "90s"): Google drops "songs".
         for ((re, id) in collections) {
-            if (!wantsPlaylist && id !in ownLists) continue
             if (re.containsMatchIn(q) && rest(q, re).isEmpty()) {
                 val tracks = MusicStore.tracksOf(id)
                 if (tracks.isNotEmpty()) return Result(MusicStore.name(id).ifBlank { id }, if (id == "trending" || id == "top") tracks else Taste.freshOrder(tracks))
             }
         }
 
-        // A genre / mood playlist: "travel song playlist", "gym playlist". Without "playlist"
-        // ("play travel songs") it's a YouTube search instead.
+        // A genre / mood playlist: "love songs", "gym", "travel" (Google drops "songs": "play travel
+        // songs" arrives as "travel"). "… on YouTube" was handled above.
         for ((re, key) in moods) {
-            if (!wantsPlaylist) break
             if (re.containsMatchIn(q) && rest(q, re).isEmpty()) {
                 val id = "mood_$key"
                 if (!MusicStore.hasMood(key)) MusicStore.addMoods(listOf(key))
@@ -183,7 +185,7 @@ object VoiceCommands {
 
     /** YouTube videos (not YouTube Music) for a topic, best first. */
     private fun topVideos(q: String): Result? {
-        val search = q.replace(Regex("\\b(play|please|put on|start|on drive ?tube|drive ?tube|can you|could you|on youtube|youtube|video|videos)\\b"), " ")
+        val search = q.replace(Regex("\\b(play|please|put on|start|on drive ?tube|drive ?tube|can you|could you|on youtube|on you tube|youtube|you tube|video|videos)\\b"), " ")
             .replace(Regex("\\s+"), " ").trim().ifEmpty { return null }
         val found = runCatching { YouTubeMusic.searchVideos(search).items.map { it.track } }.getOrDefault(emptyList())
             .filterNot { YouTubeMusic.isLive(it.id) }.take(12)
@@ -193,7 +195,7 @@ object VoiceCommands {
 
     private fun spokenContent(q: String): Result? {
         val wantLive = liveWord.containsMatchIn(q)
-        var search = q.replace(Regex("\\b(play|please|put on|start|on drive ?tube|drive ?tube|can you|could you|on youtube|youtube)\\b"), " ")
+        var search = q.replace(Regex("\\b(play|please|put on|start|on drive ?tube|drive ?tube|can you|could you|on youtube|on you tube|youtube|you tube)\\b"), " ")
             .replace(Regex("\\s+"), " ").trim()
         val isNews = Regex("\\b(news|headlines|bulletin|seithigal|seithikal|seithi|seydhigal)\\b|செய்தி").containsMatchIn(q)
         if (isNews && !wantLive && !Regex("\\b(today|latest|now)\\b").containsMatchIn(search)) search += " today"
@@ -254,7 +256,7 @@ object VoiceCommands {
             main.post {
                 if (r == null) {
                     Toast.makeText(activity, "Couldn't find \"$raw\"", Toast.LENGTH_LONG).show()
-                } else if (MusicPlayer.playTracks(activity, r.tracks, 0)) {
+                } else if (MusicPlayer.playTracks(activity, r.tracks, 0, from = r.label)) {
                     Toast.makeText(activity, "Playing: ${r.label}", Toast.LENGTH_SHORT).show()
                 }
             }

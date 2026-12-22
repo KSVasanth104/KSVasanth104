@@ -21,6 +21,7 @@ class NowPlayingActivity : AppCompatActivity() {
     private lateinit var art: ImageView
     private lateinit var titleView: TextView
     private lateinit var artistView: TextView
+    private lateinit var sourceView: TextView
     private lateinit var seek: SeekBar
     private lateinit var pos: TextView
     private lateinit var dur: TextView
@@ -56,6 +57,7 @@ class NowPlayingActivity : AppCompatActivity() {
         art = findViewById(R.id.np_art)
         titleView = findViewById(R.id.np_title)
         artistView = findViewById(R.id.np_artist)
+        sourceView = findViewById(R.id.np_source)
         seek = findViewById(R.id.np_seek)
         pos = findViewById(R.id.np_pos)
         dur = findViewById(R.id.np_dur)
@@ -144,6 +146,9 @@ class NowPlayingActivity : AppCompatActivity() {
         val id = item.mediaId
         titleView.text = item.mediaMetadata.title ?: ""
         artistView.text = item.mediaMetadata.artist ?: ""
+        val from = TrackItems.from(item)
+        sourceView.text = if (from != null) "Playing from: $from" else ""
+        sourceView.visibility = if (from != null) android.view.View.VISIBLE else android.view.View.GONE
         play.setImageResource(if (c.isPlaying || c.playWhenReady) R.drawable.ic_pause else R.drawable.ic_play)
         val on = ContextCompat.getColor(this, R.color.accent)
         val off = ContextCompat.getColor(this, R.color.text_primary)

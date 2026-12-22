@@ -189,6 +189,8 @@ object Recommender {
             .take(60)
     }
 
+    const val SHUFFLE_LABEL = "Shuffle everything (hits)"
+
     /** Trending and top songs: what people are playing right now. */
     fun hotIds(): Set<String> =
         (MusicStore.tracksOf("top") + MusicStore.tracksOf(MusicStore.YEAR_HITS).take(2 * PER_YEAR)).mapTo(HashSet()) { it.id }

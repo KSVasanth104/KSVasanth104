@@ -190,7 +190,7 @@ class ListenActivity : AppCompatActivity() {
                         if (r != null && r.tracks.isNotEmpty()) {
                             VoiceLog.add("→ playing ${r.label} (${r.tracks.size})")
                             Talk.musicWasPlaying = false
-                            MusicPlayer.playTracks(app, r.tracks, 0)
+                            MusicPlayer.playTracks(app, r.tracks, 0, from = r.label)
                         } else {
                             VoiceLog.add("→ nothing found for \"$text\"")
                             Speech.say(app, "Sorry, I couldn't find $text.")

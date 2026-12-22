@@ -21,6 +21,17 @@
             android:scaleType="centerCrop" />
 
         <TextView
+            android:id="@+id/np_source"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/np_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

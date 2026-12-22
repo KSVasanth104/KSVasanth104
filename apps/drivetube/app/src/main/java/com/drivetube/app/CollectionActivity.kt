@@ -46,7 +46,7 @@ class CollectionActivity : AppCompatActivity() {
         MusicStore.clearNew(id)
 
         adapter = TrackAdapter(
-            onClick = { list, pos -> MusicPlayer.playTracks(this, list, pos) },
+            onClick = { list, pos -> MusicPlayer.playTracks(this, list, pos, from = MusicStore.name(id).ifBlank { null }) },
             onMore = { v, t -> TrackActions.show(this, v, t, id) },
         )
         findViewById<RecyclerView>(R.id.coll_tracks).apply {
@@ -55,10 +55,10 @@ class CollectionActivity : AppCompatActivity() {
         }
 
         findViewById<MaterialButton>(R.id.btn_play_all).setOnClickListener {
-            MusicPlayer.playTracks(this, MusicStore.tracksOf(id))
+            MusicPlayer.playTracks(this, MusicStore.tracksOf(id), from = MusicStore.name(id).ifBlank { null })
         }
         findViewById<MaterialButton>(R.id.btn_shuffle).setOnClickListener {
-            MusicPlayer.shuffle(this, MusicStore.tracksOf(id))
+            MusicPlayer.shuffleCollection(this, id)
         }
         offlineBtn.setOnClickListener { toggleOffline() }
         refreshBtn.setOnClickListener {

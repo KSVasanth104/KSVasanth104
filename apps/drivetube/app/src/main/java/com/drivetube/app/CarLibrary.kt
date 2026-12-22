@@ -100,7 +100,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         return voiceRequest(session) {
             // Wait for the Talk screen to come up on the phone; Android can block it.
             while (TalkActivity.shownAt < asked && SystemClock.elapsedRealtime() - asked < 4_000) Thread.sleep(200)
-            val queue = items.ifEmpty { Recommender.shuffleAll(ctx).map { TrackItems.build(it) } }
+            val queue = items.ifEmpty { Recommender.shuffleAll(ctx).map { TrackItems.build(it, Recommender.SHUFFLE_LABEL) } }
             if (TalkActivity.shownAt >= asked) {
                 if (queue.isEmpty()) throw IllegalStateException("nothing to play")
                 MediaItemsWithStartPosition(queue, if (items.isEmpty()) 0 else at, if (items.isEmpty()) C.TIME_UNSET else pos)
@@ -129,11 +129,11 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
         return worker.submit(Callable {
             val saved = Prefs.loadQueue()
             if (saved != null) {
-                MediaItemsWithStartPosition(saved.first.map { TrackItems.build(it) }, saved.second, saved.third)
+                MediaItemsWithStartPosition(saved.first.map { TrackItems.build(it, Prefs.queueSource) }, saved.second, saved.third)
             } else {
                 val tracks = Recommender.shuffleAll(ctx)
                 if (tracks.isEmpty()) throw IllegalStateException("Nothing to play yet")
-                MediaItemsWithStartPosition(tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
+                MediaItemsWithStartPosition(tracks.map { TrackItems.build(it, Recommender.SHUFFLE_LABEL) }, 0, C.TIME_UNSET)
             }
         })
     }
@@ -198,7 +198,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
             parentId.startsWith(COLLECTION) -> {
                 val id = parentId.removePrefix(COLLECTION)
                 lastParent = id
-                MusicStore.tracksOf(id).take(300).map { TrackItems.build(it) }
+                MusicStore.tracksOf(id).take(300).map { TrackItems.build(it, MusicStore.name(id).ifBlank { null }) }
             }
             else -> emptyList()
         }
@@ -234,7 +234,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
     ): ListenableFuture<LibraryResult<Void>> {
         worker.execute {
             val r = runCatching { VoiceCommands.resolve(ctx, query) }.getOrNull()
-            val items = r?.tracks?.take(50)?.map { TrackItems.build(it) } ?: emptyList()
+            val items = r?.tracks?.take(50)?.map { TrackItems.build(it, r.label) } ?: emptyList()
             synchronized(results) { results[query] = items }
             MusicStore.putTracks(r?.tracks ?: emptyList())
             session.notifySearchResultChanged(browser, query, items.size, params)
@@ -288,7 +288,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
                     else "→ nothing found for \"$query\"" + if (MusicPlayer.offlineNow(ctx)) " (offline)" else "")
                 if (r != null && r.tracks.isNotEmpty()) {
                     MusicStore.putTracks(r.tracks)
-                    MediaItemsWithStartPosition(r.tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
+                    MediaItemsWithStartPosition(r.tracks.map { TrackItems.build(it, r.label) }, 0, C.TIME_UNSET)
                 } else if (MusicPlayer.offlineNow(ctx)) {
                     spoken("There's no signal, and nothing on your phone matches $query.")
                 } else {
@@ -301,7 +301,7 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
             return voiceRequest(mediaSession) {
                 val tracks = Recommender.shuffleAll(ctx)
                 if (tracks.isEmpty()) spoken("Nothing to play yet. Open DriveTube on the phone once with signal.")
-                else MediaItemsWithStartPosition(tracks.map { TrackItems.build(it) }, 0, C.TIME_UNSET)
+                else MediaItemsWithStartPosition(tracks.map { TrackItems.build(it, Recommender.SHUFFLE_LABEL) }, 0, C.TIME_UNSET)
             }
         }
         // A song picked in a list on the car screen: play the whole list from that song.
@@ -310,7 +310,8 @@ class CarLibrary(private val ctx: Context) : MediaLibrarySession.Callback {
             val list = MusicStore.tracksOf(parent).take(300)
             val at = list.indexOfFirst { it.id == single.mediaId }
             if (at >= 0) {
-                return Futures.immediateFuture(MediaItemsWithStartPosition(list.map { TrackItems.build(it) }, at, C.TIME_UNSET))
+                val name = MusicStore.name(parent).ifBlank { null }
+                return Futures.immediateFuture(MediaItemsWithStartPosition(list.map { TrackItems.build(it, name) }, at, C.TIME_UNSET))
             }
         }
         return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)

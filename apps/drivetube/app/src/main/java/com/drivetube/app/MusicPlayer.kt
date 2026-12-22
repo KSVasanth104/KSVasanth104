@@ -74,7 +74,7 @@ object MusicPlayer {
     fun offlineNow(ctx: Context) = Prefs.offlineMode || !Net.isOnline(ctx)
 
     /** Plays a list. When offline, only songs that are downloaded or cached are queued. */
-    fun playTracks(ctx: Context, tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false, positionMs: Long = 0): Boolean {
+    fun playTracks(ctx: Context, tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false, positionMs: Long = 0, from: String? = null): Boolean {
         if (tracks.isEmpty()) return false
         val startId = tracks.getOrNull(startIndex)?.id
         val list = if (offlineNow(ctx)) tracks.filter { MusicCache.availableOffline(it.id) } else tracks
@@ -84,7 +84,7 @@ object MusicPlayer {
         }
         MusicStore.putTracks(list)
         val idx = if (shuffle && startIndex < 0) list.indices.random() else list.indexOfFirst { it.id == startId }.coerceAtLeast(0)
-        val items = list.map { TrackItems.build(it) }
+        val items = list.map { TrackItems.build(it, from) }
         PlayerBridge.pause()
         Prefs.lastSource = "music"
         whenReady(ctx) { c ->
@@ -97,10 +97,13 @@ object MusicPlayer {
     }
 
     /** Shuffles so the same songs don't keep repeating: songs you haven't heard lately come first. */
-    fun shuffle(ctx: Context, tracks: List<Track>) = playTracks(ctx, Taste.freshOrder(tracks), startIndex = 0)
+    fun shuffle(ctx: Context, tracks: List<Track>, from: String? = null) = playTracks(ctx, Taste.freshOrder(tracks), startIndex = 0, from = from)
+
+    /** Shuffles one of the playlists, labelled with its name. */
+    fun shuffleCollection(ctx: Context, id: String) = shuffle(ctx, MusicStore.tracksOf(id), MusicStore.name(id).ifBlank { null })
 
     /** Shuffle across every category: all genres, For you, New, Trending, decades, liked. */
-    fun shuffleEverything(ctx: Context): Boolean = playTracks(ctx, Recommender.shuffleAll(ctx), startIndex = 0)
+    fun shuffleEverything(ctx: Context): Boolean = playTracks(ctx, Recommender.shuffleAll(ctx), startIndex = 0, from = Recommender.SHUFFLE_LABEL)
 
     fun playNext(ctx: Context, t: Track) = whenReady(ctx) { c ->
         MusicStore.putTracks(listOf(t))
@@ -125,7 +128,7 @@ object MusicPlayer {
             null
         }
         val first = MusicStore.track(id)?.takeIf { it.title.isNotBlank() } ?: Track(id, title ?: "", artist ?: "")
-        if (!playTracks(ctx, listOf(first), 0, false, positionMs)) return false
+        if (!playTracks(ctx, listOf(first), 0, false, positionMs, from = "YouTube")) return false
         if (offlineNow(ctx)) return true
         val app = ctx.applicationContext
         bg.execute {
@@ -140,13 +143,14 @@ object MusicPlayer {
             main.post {
                 whenReady(app) { c ->
                     if (c.currentMediaItem?.mediaId != id) return@whenReady
-                    if (info != null) c.replaceMediaItem(c.currentMediaItemIndex, TrackItems.build(info))
+                    if (info != null) c.replaceMediaItem(c.currentMediaItemIndex, TrackItems.build(info, "YouTube"))
                     if (c.mediaItemCount != 1) return@whenReady
                     val pos = more.indexOfFirst { it.id == id }
                     val before = if (pos > 0) more.subList(0, pos) else emptyList()
                     val after = (if (pos >= 0) more.drop(pos + 1) else more).filter { it.id != id }
-                    if (after.isNotEmpty()) c.addMediaItems(after.map(TrackItems::build))
-                    if (before.isNotEmpty()) c.addMediaItems(0, before.map(TrackItems::build))
+                    val label = if (list != null && !list.startsWith("RD")) "YouTube playlist" else "Similar songs"
+                    if (after.isNotEmpty()) c.addMediaItems(after.map { TrackItems.build(it, label) })
+                    if (before.isNotEmpty()) c.addMediaItems(0, before.map { TrackItems.build(it, label) })
                 }
             }
         }
@@ -156,6 +160,6 @@ object MusicPlayer {
     /** Continues the last music queue where it stopped. */
     fun restoreAndPlay(ctx: Context): Boolean {
         val (tracks, index, pos) = Prefs.loadQueue() ?: return false
-        return playTracks(ctx, tracks, index, false, pos)
+        return playTracks(ctx, tracks, index, false, pos, from = Prefs.queueSource)
     }
 }
