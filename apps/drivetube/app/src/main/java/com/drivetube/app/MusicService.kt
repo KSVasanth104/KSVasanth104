@@ -265,6 +265,11 @@ class MusicService : MediaLibraryService() {
         if (getSystemService(AudioManager::class.java)?.isMusicActive == true) return // the other app still plays
         if (player.mediaItemCount == 0) return
         interruptedAt = 0L
+        // Only through the car or earbuds: never out loud from the phone's speaker.
+        if (!AudioOut.bluetooth(this)) {
+            VoiceLog.add("Screen off and the other app went quiet, but no Bluetooth audio is connected: music stays paused")
+            return
+        }
         VoiceLog.add("Screen off and the other app went quiet: resuming Drive Tube music")
         player.prepare()
         player.play()

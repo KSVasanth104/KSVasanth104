@@ -135,6 +135,10 @@ class YouTubeHandoff : NotificationListenerService() {
         if (screenOffAt == 0L || youTubePlayedAt < screenOffAt - WINDOW_MS) return // YouTube wasn't playing
         if (youTubePlayingNow()) return // YouTube Premium: still playing
         handled = true
+        if (!AudioOut.bluetooth(this)) {
+            VoiceLog.add("YouTube app stopped with the screen off, but no Bluetooth audio is connected: music stays paused")
+            return
+        }
         VoiceLog.add("YouTube app stopped with the screen off ($why): resuming Drive Tube music")
         MusicPlayer.whenReady(applicationContext) { c ->
             if (c.isPlaying) return@whenReady
