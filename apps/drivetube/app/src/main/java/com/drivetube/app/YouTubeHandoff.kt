@@ -34,6 +34,9 @@ class YouTubeHandoff : NotificationListenerService() {
         /** YouTube counts as "playing when the screen went off" if it played this close to it. */
         private const val WINDOW_MS = 4_000L
 
+        /** Last time (elapsedRealtime) YouTube was seen playing, for the music service. */
+        @Volatile var seenPlayingAt = 0L
+
         fun allowed(ctx: Context): Boolean =
             NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
     }
@@ -45,6 +48,7 @@ class YouTubeHandoff : NotificationListenerService() {
 
     /** Last time (elapsedRealtime) YouTube was seen playing. */
     private var youTubePlayedAt = 0L
+        set(v) { field = v; seenPlayingAt = v }
     private var screenOffAt = 0L
     private var handled = true
 

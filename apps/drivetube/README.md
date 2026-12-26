@@ -180,9 +180,11 @@ on afterwards.
 - **Playlists:** a mood or collection on its own plays that playlist from the app: "play trending songs",
   "play love songs", "gym", "90s", "travel", or a playlist you made, by its name. Add **"on YouTube"**
   to get YouTube instead, as audio: "play love songs on YouTube on Drive Tube".
-- **Back to music after YouTube / Shorts:** when another app (YouTube Shorts, Instagram…) pauses Drive Tube
-  music and you turn the screen off without closing it, the music carries on once that app goes quiet (within
-  an hour). Music you paused yourself stays paused.
+- **Back to music after YouTube / Shorts:** when the YouTube app pauses Drive Tube music and you turn the screen
+  off without closing it, the music carries on once YouTube goes quiet, only when all of these are true: you were
+  watching YouTube (not another app), the screen went off, and Bluetooth audio is connected (the car, earbuds).
+  Within an hour of YouTube taking over; music you paused yourself stays paused. For Shorts, allow "Usage access"
+  in Settings › YouTube app with the screen off, so Drive Tube can see YouTube was on screen.
 - **Playing from:** the player screens (and the car screen's album line) show where the song is playing
   from: the playlist, "Shuffle everything (hits)", your voice request, Search, "Similar songs".
 - **News in the car:** Google blocks "play … news" as video while driving. Say **"Play Tamil

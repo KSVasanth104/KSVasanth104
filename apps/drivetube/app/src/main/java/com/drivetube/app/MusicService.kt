@@ -246,14 +246,20 @@ class MusicService : MediaLibraryService() {
     private var interruptedAt = 0L
 
     /**
-     * The screen turned off: if another app had paused the music (YouTube Shorts…) and has now gone
-     * quiet (YouTube stops with the screen off), the music carries on.
+     * The screen turned off: if the YouTube app had paused the music (Shorts…), you were watching it,
+     * it has now gone quiet (it stops with the screen off) and Bluetooth audio is on, the music carries on.
      */
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (interruptedAt == 0L || !Prefs.youTubeHandoff) return
             // Only for a recent interruption (the last hour).
             if (SystemClock.elapsedRealtime() - interruptedAt > 3600_000L) { interruptedAt = 0L; return }
+            // Only after watching the YouTube app, not other apps.
+            val (youTube, why) = WatchingYouTube.wasWatching(this@MusicService, interruptedAt)
+            if (!youTube) {
+                VoiceLog.add("Screen off, but you weren't watching YouTube ($why): music stays paused")
+                return
+            }
             listOf(1_500L, 4_000L, 8_000L).forEach { main.postDelayed({ resumeAfterOtherApp() }, it) }
         }
     }

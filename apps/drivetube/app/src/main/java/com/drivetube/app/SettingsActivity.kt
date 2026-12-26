@@ -161,6 +161,13 @@ class SettingsActivity : AppCompatActivity() {
                 }
             }
 
+            findPreference<Preference>("yt_usage_access")?.setOnPreferenceClickListener {
+                val ctx = requireContext()
+                val withApp = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                runCatching { startActivity(withApp) }.recoverCatching { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+                    .onFailure { android.widget.Toast.makeText(ctx, "Open Settings › Apps › Special app access › Usage access › Drive Tube", android.widget.Toast.LENGTH_LONG).show() }
+                true
+            }
             findPreference<Preference>("yt_handoff_access")?.setOnPreferenceClickListener {
                 showHandoffAccess()
                 true
@@ -365,6 +372,9 @@ class SettingsActivity : AppCompatActivity() {
                 "Version ${AppUpdate.installedName(ctx)}. Checks automatically twice a day; tap to check now."
             findPreference<Preference>("drive_upload_all")?.summary =
                 "${MusicStore.driveCount()} songs in Google Drive · ${MusicStore.downloadCount()} on this phone"
+            findPreference<Preference>("yt_usage_access")?.summary =
+                if (WatchingYouTube.usageAllowed(ctx)) "✓ Allowed"
+                else "Android's \"Usage access\" for Drive Tube: tells it YouTube was on screen. Tap, then turn on Drive Tube"
             findPreference<Preference>("yt_handoff_access")?.summary =
                 if (YouTubeHandoff.allowed(ctx)) "✓ Allowed"
                 else "Needed once: Android's \"Notification access\" for Drive Tube. Tap for the steps"
